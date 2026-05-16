@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@scarf/scarf': true
+  esbuild: false
+  msgpackr-extract: true
+  msw: true
+  prisma: true
+  puppeteer: false
+  sharp: true
+  unrs-resolver: true

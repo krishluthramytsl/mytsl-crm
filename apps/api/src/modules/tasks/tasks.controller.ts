@@ -1,0 +1,48 @@
+import { Request, Response } from 'express';
+import { z } from 'zod';
+import { TaskPriority } from '@bd-crm/shared';
+import * as tasksService from './tasks.service';
+
+const createSchema = z.object({
+  leadId: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().optional(),
+  dueDate: z.string().optional(),
+  priority: z.nativeEnum(TaskPriority).optional(),
+  assignedTo: z.string().optional(),
+});
+
+const filtersSchema = z.object({
+  filter: z.enum(['overdue', 'today', 'upcoming', 'completed', 'all']).optional(),
+  leadId: z.string().optional(),
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(50).default(25),
+});
+
+export async function list(req: Request, res: Response): Promise<void> {
+  const parse = filtersSchema.safeParse(req.query);
+  if (!parse.success) { res.status(422).json({ error: 'Invalid query parameters' }); return; }
+  const result = await tasksService.listTasks(req.user!.tenantId, req.user!.userId, req.user!.role, parse.data);
+  res.json(result);
+}
+
+export async function create(req: Request, res: Response): Promise<void> {
+  const parse = createSchema.safeParse(req.body);
+  if (!parse.success) { const first = parse.error.errors[0]; res.status(422).json({ error: first?.message ?? 'Validation failed', field: first?.path.join('.') }); return; }
+  try {
+    const task = await tasksService.createTask(req.user!.tenantId, req.user!.userId, parse.data);
+    res.status(201).json(task);
+  } catch (err: any) { res.status(400).json({ error: err.message }); }
+}
+
+export async function update(req: Request, res: Response): Promise<void> {
+  const task = await tasksService.updateTask(req.params['id']!, req.user!.tenantId, req.body);
+  if (!task) { res.status(404).json({ error: 'Task not found' }); return; }
+  res.json(task);
+}
+
+export async function complete(req: Request, res: Response): Promise<void> {
+  const task = await tasksService.completeTask(req.params['id']!, req.user!.tenantId, req.user!.userId);
+  if (!task) { res.status(404).json({ error: 'Task not found' }); return; }
+  res.json(task);
+}

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BD CRM</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <div class="header">
+      <span class="logo">BD CRM</span>
+      <button id="btn-settings" class="icon-btn" title="Settings">⚙</button>
+    </div>
+
+    <!-- Settings panel -->
+    <div id="settings-panel" class="panel hidden">
+      <h3>Settings</h3>
+      <div class="field">
+        <label>API URL</label>
+        <input id="input-api-url" type="text" placeholder="http://localhost:4000" />
+      </div>
+      <div class="field">
+        <label>API Token</label>
+        <input id="input-token" type="password" placeholder="Paste your Bearer token" />
+        <p class="hint">Get token from BD CRM → Login → copy accessToken from response</p>
+      </div>
+      <button id="btn-save-settings" class="btn btn-primary">Save settings</button>
+      <p id="settings-msg" class="msg"></p>
+    </div>
+
+    <!-- Main panel -->
+    <div id="main-panel" class="panel">
+      <!-- LinkedIn detected -->
+      <div id="linkedin-panel" class="hidden">
+        <div class="badge linkedin">LinkedIn Profile Detected</div>
+
+        <div id="lead-preview" class="lead-card">
+          <div class="lead-name" id="preview-name">—</div>
+          <div class="lead-sub" id="preview-title">—</div>
+          <div class="lead-sub" id="preview-company">—</div>
+          <div class="lead-sub" id="preview-location">—</div>
+        </div>
+
+        <div id="duplicate-warning" class="warning hidden">
+          ⚠️ Possible duplicate found in CRM
+        </div>
+
+        <div class="field">
+          <label>Status</label>
+          <select id="select-status">
+            <option value="new">New</option>
+            <option value="contacted">Contacted</option>
+            <option value="qualified">Qualified</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Source</label>
+          <select id="select-source">
+            <option value="linkedin">LinkedIn</option>
+            <option value="manual">Manual</option>
+            <option value="referral">Referral</option>
+          </select>
+        </div>
+
+        <button id="btn-add-lead" class="btn btn-primary">Add to BD CRM</button>
+        <p id="add-msg" class="msg"></p>
+      </div>
+
+      <!-- Generic / any website -->
+      <div id="generic-panel">
+        <div class="badge">Quick Add Lead</div>
+        <div class="field">
+          <label>First name *</label>
+          <input id="g-first" type="text" placeholder="First name" />
+        </div>
+        <div class="field">
+          <label>Last name</label>
+          <input id="g-last" type="text" placeholder="Last name" />
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <input id="g-email" type="email" placeholder="email@company.com" />
+        </div>
+        <div class="field">
+          <label>Company</label>
+          <input id="g-company" type="text" placeholder="Company name" />
+        </div>
+        <div class="field">
+          <label>Phone</label>
+          <input id="g-phone" type="text" placeholder="+1 555 000 0000" />
+        </div>
+        <button id="btn-add-generic" class="btn btn-primary">Add to BD CRM</button>
+        <p id="generic-msg" class="msg"></p>
+      </div>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

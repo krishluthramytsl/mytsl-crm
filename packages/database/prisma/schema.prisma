@@ -1,0 +1,427 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  admin
+  manager
+  sales_rep
+}
+
+enum LeadStatus {
+  new
+  contacted
+  qualified
+  proposal
+  won
+  lost
+}
+
+enum LeadSource {
+  manual
+  csv_import
+  scraper
+  referral
+  website
+  linkedin
+  cold_outreach
+  other
+}
+
+enum ActivityType {
+  email_sent
+  email_received
+  call_made
+  call_received
+  note
+  meeting
+  stage_change
+  task_created
+  task_completed
+  file_uploaded
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+}
+
+enum DealStage {
+  discovery
+  proposal
+  negotiation
+  closed_won
+  closed_lost
+}
+
+enum TenantPlan {
+  free
+  starter
+  growth
+  enterprise
+}
+
+enum ImportStatus {
+  pending
+  processing
+  completed
+  failed
+}
+
+// ─── Tenant ──────────────────────────────────────────────────────────────────
+
+model Tenant {
+  id        String     @id @default(cuid())
+  name      String
+  domain    String?    @unique
+  plan      TenantPlan @default(free)
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  users          User[]
+  leads          Lead[]
+  contacts       Contact[]
+  companies      Company[]
+  deals          Deal[]
+  activities     Activity[]
+  tasks          Task[]
+  emailTemplates EmailTemplate[]
+  imports        LeadImport[]
+  tags           Tag[]
+  icpConfig      IcpConfig?
+  scraperJobs    ScraperJob[]
+  leadForms      LeadForm[]
+
+  @@map("tenants")
+}
+
+// ─── User ────────────────────────────────────────────────────────────────────
+
+model User {
+  id          String   @id @default(cuid())
+  email       String
+  password    String
+  name        String
+  role        UserRole @default(sales_rep)
+  tenantId    String
+  isActive    Boolean  @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignedLeads Lead[]         @relation("AssignedLeads")
+  activities    Activity[]
+  tasks         Task[]
+  assignedDeals Deal[]         @relation("AssignedDeals")
+  refreshTokens RefreshToken[]
+
+  @@unique([email, tenantId])
+  @@index([email])
+  @@index([tenantId])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ─── Lead ────────────────────────────────────────────────────────────────────
+
+model Lead {
+  id          String     @id @default(cuid())
+  tenantId    String
+  firstName   String
+  lastName    String
+  email       String?
+  phone       String?
+  company     String?
+  title       String?
+  industry    String?
+  source      LeadSource @default(manual)
+  status      LeadStatus @default(new)
+  score       Int        @default(0)
+  assignedTo  String?
+  tags        String[]   @default([])
+  notes       String?
+  website     String?
+  linkedinUrl String?
+  location    String?
+  country     String?
+  isDeleted   Boolean    @default(false)
+  deletedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignedUser User?      @relation("AssignedLeads", fields: [assignedTo], references: [id], onDelete: SetNull)
+  contacts     Contact[]
+  activities   Activity[]
+  tasks        Task[]
+  deals        Deal[]
+
+  @@index([email])
+  @@index([status])
+  @@index([tenantId])
+  @@index([createdAt])
+  @@index([score])
+  @@index([assignedTo])
+  @@index([isDeleted])
+  @@map("leads")
+}
+
+// ─── Contact ─────────────────────────────────────────────────────────────────
+
+model Contact {
+  id        String  @id @default(cuid())
+  tenantId  String
+  leadId    String
+  firstName String
+  lastName  String
+  email     String?
+  phone     String?
+  title     String?
+  isPrimary Boolean @default(false)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@index([tenantId])
+  @@index([email])
+  @@map("contacts")
+}
+
+// ─── Company ─────────────────────────────────────────────────────────────────
+
+model Company {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  domain    String?
+  industry  String?
+  size      String?
+  revenue   String?
+  location  String?
+  website   String?
+  techStack String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([domain])
+  @@map("companies")
+}
+
+// ─── Deal ────────────────────────────────────────────────────────────────────
+
+model Deal {
+  id                String    @id @default(cuid())
+  tenantId          String
+  leadId            String
+  title             String
+  value             Decimal   @default(0) @db.Decimal(15, 2)
+  currency          String    @default("USD")
+  stage             DealStage @default(discovery)
+  probability       Int       @default(0)
+  expectedCloseDate DateTime?
+  assignedTo        String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tenant       Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead         Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedUser User?  @relation("AssignedDeals", fields: [assignedTo], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@index([stage])
+  @@map("deals")
+}
+
+// ─── Activity ────────────────────────────────────────────────────────────────
+
+model Activity {
+  id        String       @id @default(cuid())
+  tenantId  String
+  leadId    String
+  userId    String
+  type      ActivityType
+  subject   String
+  body      String?
+  outcome   String?
+  duration  Int?
+  createdAt DateTime     @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@index([tenantId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("activities")
+}
+
+// ─── Task ────────────────────────────────────────────────────────────────────
+
+model Task {
+  id          String       @id @default(cuid())
+  tenantId    String
+  leadId      String
+  userId      String
+  title       String
+  description String?
+  dueDate     DateTime?
+  isCompleted Boolean      @default(false)
+  completedAt DateTime?
+  priority    TaskPriority @default(medium)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@index([userId])
+  @@index([dueDate])
+  @@index([isCompleted])
+  @@map("tasks")
+}
+
+// ─── Email Template ──────────────────────────────────────────────────────────
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  subject   String
+  body      String
+  tags      String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("email_templates")
+}
+
+// ─── Tag ─────────────────────────────────────────────────────────────────────
+
+model Tag {
+  id         String   @id @default(cuid())
+  tenantId   String
+  name       String
+  color      String   @default("#6366f1")
+  usageCount Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("tags")
+}
+
+// ─── Lead Import ─────────────────────────────────────────────────────────────
+
+model LeadImport {
+  id              String       @id @default(cuid())
+  tenantId        String
+  userId          String
+  filename        String
+  status          ImportStatus @default(pending)
+  totalRows       Int          @default(0)
+  successRows     Int          @default(0)
+  skippedRows     Int          @default(0)
+  errorRows       Int          @default(0)
+  errorReport     Json?
+  fieldMappings   Json?
+  duplicateAction String       @default("skip")
+  createdAt       DateTime     @default(now())
+  completedAt     DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("lead_imports")
+}
+
+// ─── Lead Form ───────────────────────────────────────────────────────────────
+
+model LeadForm {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  fields    Json     @default("[]")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("lead_forms")
+}
+
+// ─── ICP Config ───────────────────────────────────────────────────────────────
+
+model IcpConfig {
+  id           String   @id @default(cuid())
+  tenantId     String   @unique
+  industries   String[] @default([])
+  companySizes String[] @default([])
+  locations    String[] @default([])
+  techKeywords String[] @default([])
+  minScore     Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("icp_configs")
+}
+
+// ─── Scraper Job ──────────────────────────────────────────────────────────────
+
+model ScraperJob {
+  id          String   @id @default(cuid())
+  tenantId    String
+  type        String
+  params      Json
+  status      String   @default("pending")
+  totalFound  Int      @default(0)
+  imported    Int      @default(0)
+  error       String?
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("scraper_jobs")
+}
