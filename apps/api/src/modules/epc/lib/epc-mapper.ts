@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@bd-crm/database';
 import type { EpcCertificateDetail, EpcSearchResult, EpcSource } from './epc-types';
 import { calculateValidUntil, getEpcStatus, parseDate } from './epc-utils';
 

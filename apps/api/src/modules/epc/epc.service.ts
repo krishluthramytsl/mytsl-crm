@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@bd-crm/database';
 import { prisma } from '@bd-crm/database';
 import type { EpcCertificateDetail, EpcSearchInput, EpcSearchResult } from './lib/epc-types';
 import { createEpcProvider } from './lib/epc-provider';
