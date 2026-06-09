@@ -19,7 +19,6 @@ import { TrendingUp, Users, Activity, Target, Sparkles, BarChart2, Loader2, Star
 import api from '@/lib/api';
 import { useSession } from 'next-auth/react';
 import { useGoalsWithActuals, useUpsertGoal, useDeleteGoal, type GoalType } from '@/hooks/useGoals';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
