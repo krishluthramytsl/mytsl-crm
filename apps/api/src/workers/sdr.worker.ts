@@ -8,7 +8,7 @@ export const sdrQueue = new Queue('sdr-agent', { connection: redis });
 
 // Schedule daily at 9am for all active tenants
 sdrQueue.add('daily-run', {}, {
-  repeat: { cron: '0 9 * * *' },
+  repeat: { pattern: '0 9 * * *' },
   jobId: 'sdr-daily',
 }).catch(() => {});
 

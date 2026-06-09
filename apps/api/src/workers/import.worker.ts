@@ -1,8 +1,8 @@
 import { Worker } from 'bullmq';
-import { redis } from '../utils/redis';
-import { prisma } from '../utils/prisma';
-import { processImportFile } from '../services/import.service';
-import { logger } from '../utils/logger';
+import { prisma } from '@bd-crm/database';
+import { redis } from '../lib/redis';
+import { logger } from '../lib/logger';
+import { processImportFile } from '../modules/import/import.service';
 
 export function startImportWorker() {
   const worker = new Worker(

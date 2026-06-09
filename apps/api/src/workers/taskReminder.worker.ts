@@ -1,8 +1,23 @@
 import { Worker } from 'bullmq';
-import { redis } from '../utils/redis';
-import { prisma } from '../utils/prisma';
-import { sendTaskReminderEmail } from '../services/email.service';
-import { logger } from '../utils/logger';
+import nodemailer from 'nodemailer';
+import { prisma } from '@bd-crm/database';
+import { redis } from '../lib/redis';
+import { logger } from '../lib/logger';
+
+const FROM = process.env['EMAIL_FROM'] ?? 'noreply@bdcrm.local';
+
+function createTransport() {
+  if (process.env['SENDGRID_API_KEY']) {
+    return nodemailer.createTransport({
+      host: 'smtp.sendgrid.net',
+      port: 587,
+      auth: { user: 'apikey', pass: process.env['SENDGRID_API_KEY'] },
+    });
+  }
+  return nodemailer.createTransport({ jsonTransport: true });
+}
+
+const transport = createTransport();
 
 export function startTaskReminderWorker() {
   const worker = new Worker(
@@ -20,14 +35,15 @@ export function startTaskReminderWorker() {
 
       if (!task || task.isCompleted) return;
 
-      await sendTaskReminderEmail({
+      const reminderType = job.name === 'reminder-24h' ? '24 hours' : '1 hour';
+      const leadName = `${task.lead.firstName} ${task.lead.lastName}`;
+      const html = `<p>Hi ${task.user.name},</p><p>Reminder: <strong>${task.title}</strong> is due in ${reminderType}.</p><p>Lead: ${leadName} (${task.lead.company ?? ''})</p>`;
+
+      await transport.sendMail({
+        from: FROM,
         to: task.user.email,
-        userName: task.user.name,
-        taskTitle: task.title,
-        dueDate: task.dueDate!,
-        leadName: `${task.lead.firstName} ${task.lead.lastName}`,
-        company: task.lead.company ?? '',
-        reminderType: job.name === 'reminder-24h' ? '24h' : '1h',
+        subject: `Task Reminder: ${task.title} (due in ${reminderType})`,
+        html,
       });
 
       logger.info(`Task reminder sent: ${taskId} (${job.name})`);

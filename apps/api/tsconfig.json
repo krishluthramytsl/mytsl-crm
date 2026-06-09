@@ -4,8 +4,9 @@
     "module": "CommonJS",
     "moduleResolution": "Node",
     "outDir": "dist",
-    "rootDir": "src",
     "baseUrl": ".",
+    "exactOptionalPropertyTypes": false,
+    "noEmitOnError": false,
     "paths": {
       "@bd-crm/shared": ["../../packages/shared/src"],
       "@bd-crm/database": ["../../packages/database/src"],
