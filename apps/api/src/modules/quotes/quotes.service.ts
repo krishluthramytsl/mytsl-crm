@@ -1,5 +1,6 @@
 import { prisma } from '@bd-crm/database';
-import { Decimal } from '@prisma/client/runtime/library';
+import { Prisma } from '@prisma/client';
+const Decimal = Prisma.Decimal;
 
 export interface QuoteItem {
   description: string;
