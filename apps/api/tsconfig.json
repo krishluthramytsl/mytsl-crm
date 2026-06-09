@@ -7,6 +7,9 @@
     "baseUrl": ".",
     "exactOptionalPropertyTypes": false,
     "noEmitOnError": false,
+    "noPropertyAccessFromIndexSignature": false,
+    "noUncheckedIndexedAccess": false,
+    "noImplicitOverride": false,
     "paths": {
       "@bd-crm/shared": ["../../packages/shared/src"],
       "@bd-crm/database": ["../../packages/database/src"],
