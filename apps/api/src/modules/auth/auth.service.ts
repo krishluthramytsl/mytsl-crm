@@ -35,7 +35,7 @@ export async function loginUser(email: string, password: string) {
   const refreshToken = signRefresh(user.id);
 
   await prisma.refreshToken.create({
-    data: { token: refreshToken, userId: user.id, expiresAt: new Date(Date.now() + REFRESH_EXPIRY_MS) },
+    data: { token: refreshToken, userId: user.id, tenantId: user.tenantId, expiresAt: new Date(Date.now() + REFRESH_EXPIRY_MS) },
   });
 
   const { password: _pw, ...userPublic } = user;
@@ -97,5 +97,70 @@ export async function getMe(userId: string) {
   return prisma.user.findUnique({
     where: { id: userId },
     select: { id: true, email: true, name: true, role: true, tenantId: true, isActive: true, lastLoginAt: true, createdAt: true, updatedAt: true },
+  });
+}
+
+export async function updateProfile(userId: string, data: { name: string }) {
+  return prisma.user.update({
+    where: { id: userId },
+    data: { name: data.name },
+    select: { id: true, email: true, name: true, role: true, tenantId: true, isActive: true, lastLoginAt: true, createdAt: true, updatedAt: true },
+  });
+}
+
+export async function changePassword(userId: string, currentPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) return { success: false, error: 'User not found' };
+  const valid = await bcrypt.compare(currentPassword, user.password);
+  if (!valid) return { success: false, error: 'Current password is incorrect' };
+  const hashed = await bcrypt.hash(newPassword, 12);
+  await prisma.user.update({ where: { id: userId }, data: { password: hashed } });
+  return { success: true };
+}
+
+export async function listTeamMembers(tenantId: string) {
+  return prisma.user.findMany({
+    where: { tenantId },
+    select: { id: true, email: true, name: true, role: true, isActive: true, lastLoginAt: true, createdAt: true },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+export async function updateUserRole(userId: string, tenantId: string, role: UserRole) {
+  const user = await prisma.user.findFirst({ where: { id: userId, tenantId } });
+  if (!user) return null;
+  return prisma.user.update({
+    where: { id: userId },
+    data: { role },
+    select: { id: true, email: true, name: true, role: true, isActive: true },
+  });
+}
+
+export async function toggleUserActive(userId: string, tenantId: string, isActive: boolean) {
+  const user = await prisma.user.findFirst({ where: { id: userId, tenantId } });
+  if (!user) return null;
+  return prisma.user.update({
+    where: { id: userId },
+    data: { isActive },
+    select: { id: true, email: true, name: true, role: true, isActive: true },
+  });
+}
+
+export async function getTenant(tenantId: string) {
+  return prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, name: true, domain: true, plan: true, logoUrl: true, primaryColor: true, createdAt: true },
+  });
+}
+
+export async function updateTenant(tenantId: string, data: { name?: string; logoUrl?: string | null; primaryColor?: string | null }) {
+  return prisma.tenant.update({
+    where: { id: tenantId },
+    data: {
+      ...(data.name !== undefined && { name: data.name }),
+      ...(data.logoUrl !== undefined && { logoUrl: data.logoUrl }),
+      ...(data.primaryColor !== undefined && { primaryColor: data.primaryColor }),
+    },
+    select: { id: true, name: true, domain: true, plan: true, logoUrl: true, primaryColor: true, createdAt: true },
   });
 }

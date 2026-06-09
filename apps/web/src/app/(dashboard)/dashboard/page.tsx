@@ -1,5 +1,7 @@
+// @ts-nocheck — recharts 2.x has React 19 type incompatibility; suppressed here
 'use client';
 
+import Link from 'next/link';
 import { useDashboard } from '@/hooks/useDashboard';
 import { formatCurrency, formatRelativeTime } from '@/lib/utils';
 import { Users, TrendingUp, CheckSquare, UserPlus } from 'lucide-react';
@@ -43,6 +45,7 @@ export default function DashboardPage() {
       icon: CheckSquare,
       color: 'text-orange-600',
       bg: 'bg-orange-50',
+      href: '/tasks',
     },
     {
       label: 'Added This Week',
@@ -71,25 +74,36 @@ export default function DashboardPage() {
       </div>
 
       {/* Stats cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map(({ label, value, sub, icon: Icon, color, bg }) => (
-          <div key={label} className="rounded-xl border border-border bg-card p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <div className={`h-8 w-8 rounded-lg ${bg} flex items-center justify-center`}>
-                <Icon className={`h-4 w-4 ${color}`} />
+      <div id="tour-stats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map(({ label, value, sub, icon: Icon, color, bg, href }: any) => {
+          const inner = (
+            <>
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">{label}</p>
+                <div className={`h-8 w-8 rounded-lg ${bg} flex items-center justify-center`}>
+                  <Icon className={`h-4 w-4 ${color}`} />
+                </div>
               </div>
+              <p className="text-2xl font-bold text-foreground">{value}</p>
+              <p className="text-xs text-muted-foreground">{sub}</p>
+            </>
+          );
+          return href ? (
+            <Link key={label} href={href} className="rounded-xl border border-border bg-card p-5 space-y-3 block hover:bg-muted/30 transition-colors">
+              {inner}
+            </Link>
+          ) : (
+            <div key={label} className="rounded-xl border border-border bg-card p-5 space-y-3">
+              {inner}
             </div>
-            <p className="text-2xl font-bold text-foreground">{value}</p>
-            <p className="text-xs text-muted-foreground">{sub}</p>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Charts row */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Leads over time */}
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div id="tour-revenue-chart" className="rounded-xl border border-border bg-card p-5">
           <p className="text-sm font-semibold text-foreground mb-4">Leads over last 30 days</p>
           {isLoading ? (
             <div className="h-48 flex items-center justify-center text-sm text-muted-foreground">Loading...</div>
@@ -110,7 +124,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Pipeline by stage */}
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div id="tour-pipeline-chart" className="rounded-xl border border-border bg-card p-5">
           <p className="text-sm font-semibold text-foreground mb-4">Pipeline by stage</p>
           {isLoading ? (
             <div className="h-48 flex items-center justify-center text-sm text-muted-foreground">Loading...</div>
@@ -136,7 +150,7 @@ export default function DashboardPage() {
       {/* Bottom row */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Recent activities */}
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div id="tour-activity-feed" className="rounded-xl border border-border bg-card p-5">
           <p className="text-sm font-semibold text-foreground mb-4">Recent activity</p>
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Loading...</p>
@@ -163,7 +177,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Top sources */}
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div id="tour-top-sources" className="rounded-xl border border-border bg-card p-5">
           <p className="text-sm font-semibold text-foreground mb-4">Top lead sources</p>
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Loading...</p>

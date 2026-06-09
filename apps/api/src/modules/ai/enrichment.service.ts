@@ -27,7 +27,7 @@ async function enrichCompany(companyName: string, website?: string): Promise<Enr
   if (cached) return JSON.parse(cached) as EnrichmentData;
 
   const genAI = getClient();
-  const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
 
   const prompt = `You are a business researcher. Given the company name "${companyName}"${website ? ` (website: ${website})` : ''}, provide a JSON object with the following fields:
 - industry: string (e.g. "Technology", "Healthcare", "Retail")

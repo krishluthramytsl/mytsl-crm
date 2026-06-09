@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { LeadStatusBadge } from './LeadStatusBadge';
 import { LeadScore } from './LeadScore';
 import { LeadForm } from './LeadForm';
 import { useDeleteLead } from '@/hooks/useLeads';
+import api from '@/lib/api';
 import { formatRelativeTime } from '@/lib/utils';
 import { MoreHorizontal, Pencil, Trash2, ExternalLink } from 'lucide-react';
 import type { Lead } from '@bd-crm/shared';
@@ -19,8 +21,18 @@ interface LeadTableProps {
 
 export function LeadTable({ leads, isLoading }: LeadTableProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const deleteLead = useDeleteLead();
   const [editLead, setEditLead] = useState<Lead | null>(null);
+
+  const handleMouseEnter = useCallback((lead: Lead) => {
+    router.prefetch(`/leads/${lead.id}`);
+    queryClient.prefetchQuery({
+      queryKey: ['leads', lead.id],
+      queryFn: async () => { const { data } = await api.get(`/leads/${lead.id}`); return data; },
+      staleTime: 30 * 1000,
+    });
+  }, [router, queryClient]);
 
   if (isLoading) {
     return (
@@ -62,6 +74,7 @@ export function LeadTable({ leads, isLoading }: LeadTableProps) {
               <TableRow
                 key={lead.id}
                 className="cursor-pointer"
+                onMouseEnter={() => handleMouseEnter(lead)}
                 onClick={() => router.push(`/leads/${lead.id}`)}
               >
                 <TableCell>

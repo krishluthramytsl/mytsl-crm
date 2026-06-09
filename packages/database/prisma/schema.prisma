@@ -40,6 +40,8 @@ enum ActivityType {
   email_received
   call_made
   call_received
+  whatsapp_sent
+  whatsapp_received
   note
   meeting
   stage_change
@@ -79,15 +81,19 @@ enum ImportStatus {
 // ─── Tenant ──────────────────────────────────────────────────────────────────
 
 model Tenant {
-  id        String     @id @default(cuid())
-  name      String
-  domain    String?    @unique
-  plan      TenantPlan @default(free)
-  isActive  Boolean    @default(true)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id           String     @id @default(cuid())
+  name         String
+  domain       String?    @unique
+  customDomain String?    @unique
+  plan         TenantPlan @default(free)
+  isActive     Boolean    @default(true)
+  logoUrl      String?
+  primaryColor String?    @default("#6366f1")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   users          User[]
+  refreshTokens  RefreshToken[]
   leads          Lead[]
   contacts       Contact[]
   companies      Company[]
@@ -100,6 +106,23 @@ model Tenant {
   icpConfig      IcpConfig?
   scraperJobs    ScraperJob[]
   leadForms      LeadForm[]
+  emailLogs           EmailLog[]
+  sequences           Sequence[]
+  sequenceEnrollments SequenceEnrollment[]
+  workflows           Workflow[]
+  workflowExecutions  WorkflowExecution[]
+  quotes              Quote[]
+  signatures          Signature[]
+  subscription        Subscription?
+  unsubscribes        EmailUnsubscribe[]
+  epcRecords          EpcRecord[]
+  epcAccessGrants     EpcAccessGrant[]
+  customFieldDefs     CustomFieldDef[]
+  customFieldValues   CustomFieldValue[]
+  attachments         Attachment[]
+  products            Product[]
+  goals               Goal[]
+  voiceCalls          VoiceCall[]
 
   @@map("tenants")
 }
@@ -124,6 +147,11 @@ model User {
   tasks         Task[]
   assignedDeals Deal[]         @relation("AssignedDeals")
   refreshTokens RefreshToken[]
+  epcRecords      EpcRecord[]      @relation("CreatedEpcRecords")
+  epcAccessGrants EpcAccessGrant[]
+  attachments     Attachment[]     @relation("UploadedAttachments")
+  goals           Goal[]
+  voiceCalls      VoiceCall[]
 
   @@unique([email, tenantId])
   @@index([email])
@@ -135,13 +163,16 @@ model RefreshToken {
   id        String   @id @default(cuid())
   token     String   @unique
   userId    String
+  tenantId  String
   expiresAt DateTime
   createdAt DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([token])
   @@index([userId])
+  @@index([tenantId])
   @@map("refresh_tokens")
 }
 
@@ -178,6 +209,12 @@ model Lead {
   activities   Activity[]
   tasks        Task[]
   deals        Deal[]
+  emailLogs           EmailLog[]
+  sequenceEnrollments SequenceEnrollment[]
+  quotes              Quote[]
+  signatures          Signature[]
+  attachments         Attachment[]
+  voiceCalls          VoiceCall[]
 
   @@index([email])
   @@index([status])
@@ -250,9 +287,10 @@ model Deal {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  tenant       Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  lead         Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  assignedUser User?  @relation("AssignedDeals", fields: [assignedTo], references: [id], onDelete: SetNull)
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead         Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedUser User?        @relation("AssignedDeals", fields: [assignedTo], references: [id], onDelete: SetNull)
+  attachments  Attachment[]
 
   @@index([tenantId])
   @@index([leadId])
@@ -392,18 +430,88 @@ model LeadForm {
 // ─── ICP Config ───────────────────────────────────────────────────────────────
 
 model IcpConfig {
-  id           String   @id @default(cuid())
-  tenantId     String   @unique
-  industries   String[] @default([])
-  companySizes String[] @default([])
-  locations    String[] @default([])
-  techKeywords String[] @default([])
-  minScore     Int      @default(0)
-  updatedAt    DateTime @updatedAt
+  id            String   @id @default(cuid())
+  tenantId      String   @unique
+  industries    String[] @default([])
+  companySizes  String[] @default([])
+  locations     String[] @default([])
+  techKeywords  String[] @default([])
+  jobTitles     String[] @default([])
+  minScore      Int      @default(0)
+  webhookConfig Json?
+  updatedAt     DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@map("icp_configs")
+}
+
+// ─── Email Log ────────────────────────────────────────────────────────────────
+
+model EmailLog {
+  id         String    @id @default(cuid())
+  tenantId   String
+  leadId     String
+  userId     String
+  templateId String?
+  subject    String
+  toEmail    String
+  status     String    @default("queued")
+  trackingId String    @unique @default(cuid())
+  openedAt   DateTime?
+  clickedAt  DateTime?
+  clickUrl   String?
+  sentAt     DateTime?
+  error      String?
+  createdAt  DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@index([trackingId])
+  @@map("email_logs")
+}
+
+// ─── Sequence ─────────────────────────────────────────────────────────────────
+
+model Sequence {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  steps     Json     @default("[]")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollments SequenceEnrollment[]
+
+  @@index([tenantId])
+  @@map("sequences")
+}
+
+model SequenceEnrollment {
+  id          String    @id @default(cuid())
+  tenantId    String
+  sequenceId  String
+  leadId      String
+  userId      String
+  currentStep Int       @default(0)
+  status      String    @default("active")
+  nextRunAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sequence Sequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([sequenceId, leadId])
+  @@index([tenantId])
+  @@index([nextRunAt])
+  @@map("sequence_enrollments")
 }
 
 // ─── Scraper Job ──────────────────────────────────────────────────────────────
@@ -424,4 +532,370 @@ model ScraperJob {
 
   @@index([tenantId])
   @@map("scraper_jobs")
+}
+
+// ─── Voice Call (Vapi.ai) ─────────────────────────────────────────────────────
+
+model VoiceCall {
+  id           String    @id @default(cuid())
+  tenantId     String
+  leadId       String
+  userId       String
+  vapiCallId   String?   @unique
+  phoneNumber  String
+  status       String    @default("queued")
+  transcript   String?
+  summary      String?
+  actionItems  Json?
+  recordingUrl String?
+  duration     Int?
+  startedAt    DateTime?
+  endedAt      DateTime?
+  createdAt    DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@index([vapiCallId])
+  @@map("voice_calls")
+}
+
+// ─── Workflow ─────────────────────────────────────────────────────────────────
+
+model Workflow {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  nodes     Json     @default("[]")
+  edges     Json     @default("[]")
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  executions WorkflowExecution[]
+
+  @@index([tenantId])
+  @@map("workflows")
+}
+
+model WorkflowExecution {
+  id          String    @id @default(cuid())
+  workflowId  String
+  tenantId    String
+  leadId      String?
+  trigger     String
+  status      String    @default("running")
+  log         Json      @default("[]")
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([workflowId])
+  @@index([tenantId])
+  @@map("workflow_executions")
+}
+
+// ─── Email Unsubscribe ────────────────────────────────────────────────────────
+
+model EmailUnsubscribe {
+  id        String   @id @default(cuid())
+  tenantId  String
+  email     String
+  token     String   @unique @default(cuid())
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@index([email])
+  @@map("email_unsubscribes")
+}
+
+// ─── Subscription ────────────────────────────────────────────────────────────
+
+model Subscription {
+  id                    String    @id @default(cuid())
+  tenantId              String    @unique
+  plan                  String    @default("free")
+  status                String    @default("active")
+  trialEndsAt           DateTime?
+  currentPeriodEnd      DateTime?
+  razorpaySubscriptionId String?
+  cancelledAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+// ─── Quote ────────────────────────────────────────────────────────────────────
+
+model Quote {
+  id        String    @id @default(cuid())
+  tenantId  String
+  leadId    String
+  title     String
+  items     Json      @default("[]")
+  subtotal  Decimal   @default(0) @db.Decimal(15, 2)
+  taxRate   Decimal   @default(0) @db.Decimal(5, 2)
+  total     Decimal   @default(0) @db.Decimal(15, 2)
+  currency  String    @default("INR")
+  status    String    @default("draft")
+  notes     String?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@map("quotes")
+}
+
+// ─── Signature ────────────────────────────────────────────────────────────────
+
+model Signature {
+  id            String    @id @default(cuid())
+  tenantId      String
+  leadId        String
+  quoteId       String?
+  title         String
+  signerName    String
+  signerEmail   String
+  status        String    @default("draft")
+  signatureData String?
+  ipAddress     String?
+  userAgent     String?
+  token         String    @unique @default(cuid())
+  sentAt        DateTime?
+  viewedAt      DateTime?
+  signedAt      DateTime?
+  declinedAt    DateTime?
+  declineReason String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@index([token])
+  @@map("signatures")
+}
+
+// ─── EPC ─────────────────────────────────────────────────────────────────────
+
+model EpcRecord {
+  id          String  @id @default(cuid())
+  tenantId    String
+  createdById String?
+
+  postcode                String?
+  address                 String?
+  address1                String?
+  address2                String?
+  address3                String?
+  town                    String?
+  county                  String?
+  uprn                    String?
+  lmkKey                  String?
+  certificateNumber       String?
+  certificateUrl          String?
+  assessorName            String?
+  assessorTelephone       String?
+  assessorEmail           String?
+  accreditationScheme     String?
+  accreditationAssessorId String?
+  accreditationTelephone  String?
+  accreditationEmail      String?
+  assessorDeclaration     String?
+  assessmentDate          DateTime?
+  certificateDate         DateTime?
+  assessmentType          String?
+  propertyType            String?
+  builtForm               String?
+  totalFloorArea          Float?
+  currentEnergyRating     String?
+  currentEnergyScore      Int?
+  potentialEnergyRating   String?
+  potentialEnergyScore    Int?
+  lodgementDate           DateTime?
+  inspectionDate          DateTime?
+  validUntil              DateTime?
+  certificateImageUrl     String?
+  certificatePdfUrl       String?
+  source                  String    @default("EPC_API")
+  status                  String    @default("FOUND")
+  renewalStatus           String    @default("NOT_STARTED")
+  followUpDate            DateTime?
+  renewalNotes            String?
+  assignedToUserId        String?
+  matchConfidence         Float?
+  rawApiResponse          Json?
+  shareToken              String?   @unique @default(cuid())
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy  User?  @relation("CreatedEpcRecords", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, lmkKey])
+  @@index([tenantId])
+  @@index([postcode])
+  @@index([status])
+  @@index([renewalStatus])
+  @@index([validUntil])
+  @@index([createdById])
+  @@map("epc_records")
+}
+
+// ─── Custom Fields ────────────────────────────────────────────────────────────
+
+model CustomFieldDef {
+  id         String   @id @default(cuid())
+  tenantId   String
+  name       String
+  label      String
+  type       String   @default("text")
+  options    String[] @default([])
+  isRequired Boolean  @default(false)
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  values CustomFieldValue[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("custom_field_defs")
+}
+
+model CustomFieldValue {
+  id        String   @id @default(cuid())
+  tenantId  String
+  leadId    String
+  fieldId   String
+  value     String?
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  field  CustomFieldDef @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, fieldId])
+  @@index([tenantId])
+  @@index([leadId])
+  @@map("custom_field_values")
+}
+
+model EpcAccessGrant {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  scope     String
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, scope])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("epc_access_grants")
+}
+
+model EpcSearchLog {
+  id          String   @id @default(cuid())
+  tenantId    String
+  postcode    String?
+  query       String?
+  resultCount Int      @default(0)
+  status      String
+  error       String?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([postcode])
+  @@index([createdAt])
+  @@map("epc_search_logs")
+}
+
+// ─── Attachment ───────────────────────────────────────────────────────────────
+
+model Attachment {
+  id           String   @id @default(cuid())
+  tenantId     String
+  leadId       String?
+  dealId       String?
+  name         String
+  originalName String
+  url          String
+  size         Int
+  mimeType     String
+  uploadedById String
+  createdAt    DateTime @default(now())
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead       Lead?  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  deal       Deal?  @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  uploadedBy User   @relation("UploadedAttachments", fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@index([dealId])
+  @@map("attachments")
+}
+
+// ─── Product ──────────────────────────────────────────────────────────────────
+
+model Product {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  description String?
+  price       Decimal  @default(0) @db.Decimal(12, 2)
+  unit        String   @default("item")
+  currency    String   @default("INR")
+  category    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("products")
+}
+
+// ─── Goal ─────────────────────────────────────────────────────────────────────
+
+model Goal {
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  type        String
+  targetValue Decimal  @db.Decimal(12, 2)
+  period      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId, type, period])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("goals")
 }

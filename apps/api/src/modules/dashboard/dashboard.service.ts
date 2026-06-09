@@ -1,6 +1,14 @@
 import { prisma } from '@bd-crm/database';
+import { redis } from '../../lib/redis';
+
+const DASHBOARD_TTL = 300; // 5 minutes
 
 export async function getDashboardMetrics(tenantId: string, userId: string, role: string) {
+  const cacheKey = `dashboard:${tenantId}:${role === 'sales_rep' ? userId : 'all'}`;
+
+  const cached = await redis.get(cacheKey).catch(() => null);
+  if (cached) return JSON.parse(cached);
+
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -38,7 +46,7 @@ export async function getDashboardMetrics(tenantId: string, userId: string, role
     dayMap.set(key, (dayMap.get(key) ?? 0) + 1);
   }
 
-  return {
+  const result = {
     totalLeads,
     totalLeadsChange: totalLeads - totalLeadsLastMonth,
     pipelineValue: Number(pipelineValue._sum.value ?? 0),
@@ -50,4 +58,12 @@ export async function getDashboardMetrics(tenantId: string, userId: string, role
     topSources: topSources.map((r) => ({ source: r.source, count: r._count })),
     recentActivities,
   };
+
+  redis.setex(cacheKey, DASHBOARD_TTL, JSON.stringify(result)).catch(() => {});
+  return result;
+}
+
+export async function invalidateDashboardCache(tenantId: string) {
+  const keys = await redis.keys(`dashboard:${tenantId}:*`).catch(() => [] as string[]);
+  if (keys.length > 0) redis.del(...keys).catch(() => {});
 }

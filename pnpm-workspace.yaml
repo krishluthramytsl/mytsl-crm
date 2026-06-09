@@ -1,5 +1,7 @@
 packages:
-  - "apps/*"
+  - "apps/api"
+  - "apps/web"
+  - "apps/extension"
   - "packages/*"
 allowBuilds:
   '@prisma/client': true

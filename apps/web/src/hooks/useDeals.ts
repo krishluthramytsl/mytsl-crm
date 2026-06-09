@@ -3,6 +3,28 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 
+export function useDeal(id: string) {
+  return useQuery({
+    queryKey: ['deal', id],
+    queryFn: async () => {
+      const { data } = await api.get(`/deals/${id}`);
+      return data as any;
+    },
+    enabled: !!id,
+  });
+}
+
+export function useUpdateDeal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...body }: { id: string; [key: string]: any }) => {
+      const { data } = await api.put(`/deals/${id}`, body);
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['deals'] }),
+  });
+}
+
 export function useDeals(filters: { stage?: string; leadId?: string } = {}) {
   return useQuery({
     queryKey: ['deals', filters],

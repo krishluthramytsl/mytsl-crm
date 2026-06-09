@@ -9,8 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { KanbanBoard } from '@/components/pipeline/KanbanBoard';
 import { usePipeline, useCreateDeal } from '@/hooks/useDeals';
 import { useLeads } from '@/hooks/useLeads';
-import { Plus } from 'lucide-react';
+import { Plus, Download } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
+import { exportDeals, exportDealsPDF } from '@/lib/export';
 
 export default function PipelinePage() {
   const { data: deals = [], isLoading } = usePipeline();
@@ -49,11 +50,19 @@ export default function PipelinePage() {
       <div className="flex items-center justify-between flex-shrink-0">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Pipeline</h1>
-          <p className="text-sm text-muted-foreground">
+          <p id="tour-pipeline-summary" className="text-sm text-muted-foreground">
             {deals.length} deals · {formatCurrency(totalValue)} pipeline · {formatCurrency(wonValue)} won
           </p>
         </div>
-        <Button onClick={() => setShowCreate(true)}>
+        <div className="flex gap-2">
+          <Button id="tour-export-deals" variant="outline" onClick={() => exportDeals(deals)} disabled={deals.length === 0}>
+            <Download className="h-4 w-4 mr-2" /> Export
+          </Button>
+          <Button variant="outline" onClick={() => exportDealsPDF(deals)} disabled={deals.length === 0}>
+            <Download className="h-4 w-4 mr-2" /> PDF
+          </Button>
+        </div>
+        <Button id="tour-add-deal" onClick={() => setShowCreate(true)}>
           <Plus className="h-4 w-4 mr-2" /> Add Deal
         </Button>
       </div>
@@ -64,7 +73,7 @@ export default function PipelinePage() {
           Loading pipeline...
         </div>
       ) : (
-        <div className="flex-1 overflow-hidden">
+        <div id="tour-kanban" className="flex-1 overflow-hidden">
           <KanbanBoard deals={deals} />
         </div>
       )}

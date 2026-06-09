@@ -8,9 +8,10 @@ import { LeadTable } from '@/components/leads/LeadTable';
 import { LeadForm } from '@/components/leads/LeadForm';
 import { useLeads } from '@/hooks/useLeads';
 import { LeadStatus, LeadSource } from '@bd-crm/shared';
-import { Plus, Search, X, Upload } from 'lucide-react';
+import { Plus, Search, X, Upload, Download } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useRouter } from 'next/navigation';
+import { exportLeads, exportLeadsPDF } from '@/lib/export';
 
 export default function LeadsPage() {
   const router = useRouter();
@@ -54,17 +55,23 @@ export default function LeadsPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => router.push('/leads/import')}>
+          <Button id="tour-export-leads" variant="outline" onClick={() => exportLeads(leads)} disabled={leads.length === 0}>
+            <Download className="h-4 w-4 mr-2" /> Export
+          </Button>
+          <Button variant="outline" onClick={() => exportLeadsPDF(leads)} disabled={leads.length === 0}>
+            <Download className="h-4 w-4 mr-2" /> PDF
+          </Button>
+          <Button id="tour-import-leads" variant="outline" onClick={() => router.push('/leads/import')}>
             <Upload className="h-4 w-4 mr-2" /> Import
           </Button>
-          <Button onClick={() => setShowCreate(true)}>
+          <Button id="tour-add-lead" onClick={() => setShowCreate(true)}>
             <Plus className="h-4 w-4 mr-2" /> Add Lead
           </Button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div id="tour-leads-search" className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -107,7 +114,9 @@ export default function LeadsPage() {
       </div>
 
       {/* Table */}
-      <LeadTable leads={leads} isLoading={isLoading} />
+      <div id="tour-leads-table">
+        <LeadTable leads={leads} isLoading={isLoading} />
+      </div>
 
       {/* Pagination */}
       {totalPages > 1 && (

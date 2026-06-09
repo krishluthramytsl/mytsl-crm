@@ -4,6 +4,8 @@ import { useSession, signOut } from 'next-auth/react';
 import { useTheme } from 'next-themes';
 import { Bell, ChevronDown, Sun, Moon, Monitor } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { TourButton, WelcomeModal } from './TourButton';
+import { AiAssistant } from './AiAssistant';
 
 export function Header() {
   const { data: session } = useSession();
@@ -23,9 +25,16 @@ export function Header() {
 
   return (
     <header className="h-14 border-b border-border bg-card flex items-center justify-between px-6 flex-shrink-0">
+      <WelcomeModal />
       <div />
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-2">
+        {/* AI Assistant */}
+        <AiAssistant />
+
+        {/* Tour help button */}
+        <TourButton />
+
         {/* Theme toggle */}
         <button
           onClick={nextTheme}

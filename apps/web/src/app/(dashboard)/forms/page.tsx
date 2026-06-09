@@ -8,7 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Plus, Trash2, Copy, ExternalLink, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Plus, Trash2, Copy, ExternalLink, ToggleLeft, ToggleRight, Eye, Pencil } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import { formatDate } from '@/lib/utils';
 
@@ -62,6 +63,7 @@ const defaultFields: FormField[] = [
 
 export default function FormsPage() {
   const qc = useQueryClient();
+  const router = useRouter();
   const [showBuilder, setShowBuilder] = useState(false);
   const [editForm, setEditForm] = useState<LeadFormData | null>(null);
   const [formName, setFormName] = useState('');
@@ -184,14 +186,19 @@ export default function FormsPage() {
             </div>
 
             <div className="flex items-center gap-2 pt-1">
-              <Button size="sm" variant="outline" onClick={() => openEdit(form)} className="flex-1">Edit</Button>
-              <Button size="sm" variant="outline" onClick={() => setEmbedId(form.id)}>
+              <Button size="sm" variant="outline" onClick={() => router.push(`/forms/${form.id}`)} className="flex-1">
+                <Eye className="h-3.5 w-3.5 mr-1.5" /> View
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => openEdit(form)} title="Edit">
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setEmbedId(form.id)} title="Copy embed code">
                 <Copy className="h-3.5 w-3.5" />
               </Button>
-              <Button size="sm" variant="outline" onClick={() => window.open(`/f/${form.id}`, '_blank')}>
+              <Button size="sm" variant="outline" onClick={() => window.open(`/f/${form.id}`, '_blank')} title="Open public form">
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>
-              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => deleteForm.mutate(form.id)}>
+              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => deleteForm.mutate(form.id)} title="Delete">
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>

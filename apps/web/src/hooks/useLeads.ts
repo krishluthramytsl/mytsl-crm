@@ -32,6 +32,7 @@ export function useLeads(filters: LeadFiltersParams = {}) {
 }
 
 export function useLead(id: string) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: ['leads', id],
     queryFn: async () => {
@@ -39,6 +40,15 @@ export function useLead(id: string) {
       return data;
     },
     enabled: !!id,
+    initialData: () => {
+      // Seed from any paginated list already in cache
+      const pages = queryClient.getQueriesData<{ data: Lead[] }>({ queryKey: ['leads'] });
+      for (const [, page] of pages) {
+        const found = page?.data?.find((l) => l.id === id);
+        if (found) return found;
+      }
+    },
+    initialDataUpdatedAt: 0, // always background-refetch to get full detail (activities, tasks, etc.)
   });
 }
 
@@ -83,6 +93,15 @@ export function useLeadStats() {
     queryFn: async () => {
       const { data } = await api.get('/leads/stats');
       return data;
+    },
+  });
+}
+
+export function useCheckDuplicate() {
+  return useMutation({
+    mutationFn: async (body: { firstName: string; lastName: string; email?: string; phone?: string }) => {
+      const { data } = await api.post('/ai/leads/check-duplicate', body);
+      return data as { isDuplicate: boolean; matchedLeadId: string; matchType: string; confidence: number; matchedLead?: { firstName: string; lastName: string; id: string } };
     },
   });
 }

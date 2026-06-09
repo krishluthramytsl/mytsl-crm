@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { TaskPriority } from '@bd-crm/shared';
+import { prisma } from '@bd-crm/database';
 import * as tasksService from './tasks.service';
 
 const createSchema = z.object({
@@ -18,6 +19,18 @@ const filtersSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(50).default(25),
 });
+
+export async function getById(req: Request, res: Response): Promise<void> {
+  const task = await prisma.task.findFirst({
+    where: { id: req.params['id']!, tenantId: req.user!.tenantId },
+    include: {
+      lead: { select: { id: true, firstName: true, lastName: true, company: true, email: true, status: true } },
+      user: { select: { id: true, name: true, email: true } },
+    },
+  });
+  if (!task) { res.status(404).json({ error: 'Task not found' }); return; }
+  res.json(task);
+}
 
 export async function list(req: Request, res: Response): Promise<void> {
   const parse = filtersSchema.safeParse(req.query);
@@ -45,4 +58,11 @@ export async function complete(req: Request, res: Response): Promise<void> {
   const task = await tasksService.completeTask(req.params['id']!, req.user!.tenantId, req.user!.userId);
   if (!task) { res.status(404).json({ error: 'Task not found' }); return; }
   res.json(task);
+}
+
+export async function remove(req: Request, res: Response): Promise<void> {
+  const existing = await prisma.task.findFirst({ where: { id: req.params['id']!, tenantId: req.user!.tenantId } });
+  if (!existing) { res.status(404).json({ error: 'Task not found' }); return; }
+  await prisma.task.delete({ where: { id: req.params['id']! } });
+  res.json({ success: true });
 }

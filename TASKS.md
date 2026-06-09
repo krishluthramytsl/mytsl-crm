@@ -4,53 +4,158 @@
 
 ---
 
-## CURRENT PROJECT STATE (as of May 2026)
+## CURRENT PROJECT STATE (as of June 8, 2026 — END OF DAY)
 
-### What EXISTS and is WORKING
-- **Monorepo**: pnpm + Turborepo — `apps/api`, `apps/web`, `packages/shared`, `packages/database`, `packages/config`, `packages/ui`
-- **Backend** (`apps/api`): Express server running on port 4000, module-based architecture
-- **Database**: PostgreSQL running, schema migrated, demo data seeded
-- **Redis**: Memurai running on port 6379
-- **Auth API**: login, register tenant, register user, refresh token, logout, me — all working
-- **Leads API**: full CRUD, bulk ops, stats, filters, pagination — working
-- **Activities API**: create, list, recent, delete — working
-- **Tasks API**: list, create, update, complete — working
-- **Deals API**: CRUD, stage move, pipeline — working
-- **Tags API**: list, create, delete — working
-- **Dashboard API**: metrics endpoint — working
-- **Frontend** (`apps/web`): Next.js 15 + Tailwind v4 + shadcn/ui running on port 3000
-- **shadcn components**: button, badge, input, card, avatar, tabs, dialog, sheet, dropdown-menu, form, label, select, textarea, table, sonner
-- **Auth UI**: login page, register page — working
-- **Dashboard shell**: sidebar navigation, header, all placeholder pages
-- **Prisma schema**: all models defined — Tenant, User, Lead, Contact, Company, Deal, Activity, Task, EmailTemplate, Tag, LeadImport
+### ✅ PHASE 1 — COMPLETE (11/11)
+### ✅ PHASE 2 — COMPLETE (10/10)
+### 🔄 PHASE 3 — 11/12 DONE (28 ✅ 29 ✅ 30 ✅ built June 8 — blocked: 27/31 need SendGrid inbound/Google OAuth)
+### 🔄 PHASE 4 — 6/8 DONE (34 ✅ 35 ✅ 38 ✅ 39 ✅ 40 ✅ 41 ✅ — 36/37 blocked on Gmail/Calendar OAuth)
+### ✅ PHASE 5 — COMPLETE (10/10)
+### ✅ PHASE 6 — COMPLETE (10/10) — 52 ✅ 53 ✅ 54 ✅ 55 ✅ 56 ✅ 57 ✅ 58 ✅ 59 ✅
+### ✅ EPC TOOL — PHASE 1 COMPLETE (staff sidebar integration)
+### ✅ EPC TOOL — PHASE 1B COMPLETE (3-step search workflow + user access system)
+### ✅ INNER SCREENS — ALL MODULE DETAIL PAGES BUILT (June 2, 2026)
 
-### What also EXISTS (built May 15 session)
-- **Leads UI**: lead table, filters, search, create/edit sheet, lead profile with tabs
-- **Dashboard UI**: real metrics, line chart, bar chart, activity feed, top sources
-- **Pipeline board**: Kanban drag-and-drop, 5 stages, deal cards, add deal dialog
-- **CSV Import UI**: 4-step wizard — upload, map fields, processing, results
-- **Import API**: upload, preview, confirm, status poll, history — all wired
-- **Dark mode**: light/dark/system toggle in header, sidebar stays dark navy in both modes
-- **Swagger docs**: full interactive API docs at `http://localhost:4000/api-docs`
-- **SETUP.md**: full developer onboarding guide for fresh PC
+---
 
-### ✅ PHASE 1 — COMPLETE (11/11 features done)
+### ✅ MIGRATION STATUS — UP TO DATE
+Migration `20260518131107_phase3_outreach` applied on May 18, 2026.
+Tables created: `email_logs`, `sequences`, `sequence_enrollments`, `workflows`, `workflow_executions`
 
-### What also EXISTS (Phase 2 session)
-- **Lead Gen page** (`/scraper`): Google Maps, Justdial, IndiaMart, Website Scraper, Email Finder tabs
-- **AI Enrichment**: Gemini API enriches company info, 7-day Redis cache, batch support
-- **Duplicate Detection**: Levenshtein fuzzy matching + exact email/phone check
-- **Tech Stack Detector**: Detects 20+ technologies from any website URL
-- **ICP Matcher**: Tenant ICP config, score leads 0-100 based on match
-- **Lead Capture Forms**: Builder UI, public form page, embed code, submissions → leads
-- **Chrome Extension**: LinkedIn auto-extract + generic quick-add, MV3, dark themed
-- **ScraperJob + IcpConfig + LeadForm** models added to DB schema
+Migration `20260525201108_feat_epc_records` applied on May 25, 2026.
+Tables created: `epc_records`, `epc_search_logs`
 
-### ✅ PHASE 2 — COMPLETE (10/10 features done)
+`EpcAccessGrant` model added to schema + applied via `prisma db push --skip-generate` (May 26, 2026).
+Table created: `epc_access_grants` (userId + scope unique pair, per-tenant, cascading deletes)
 
-### What does NOT exist yet
-- **Tasks UI** — backend done, placeholder page only
-- **Phase 3–6 features** not started
+**Env vars for Phase 3/4** (all optional — features degrade gracefully without them):
+```env
+SENDGRID_API_KEY=...     # real email delivery (falls back to JSON log)
+EMAIL_FROM=...           # sender address
+SLACK_WEBHOOK_URL=...    # Slack alerts for deal won / hot lead
+API_URL=http://localhost:4000  # for open/click tracking pixel URLs
+```
+
+---
+
+### WHAT IS BUILT & WORKING
+
+**Infrastructure**
+- Monorepo: pnpm + Turborepo — `apps/api`, `apps/web`, `packages/shared`, `packages/database`
+- Express API on port 4000, Next.js 15 frontend on port 3000
+- PostgreSQL + Prisma ORM, Redis (Memurai), BullMQ workers
+- Swagger docs at `http://localhost:4000/api-docs`
+- Full dark mode (light/dark/system), Tailwind v4 + shadcn/ui
+
+**Backend API modules** (`/api/v1/`)
+- `auth` — login, register, refresh, logout, me, profile, password, users CRUD, tenant
+- `leads` — full CRUD + bulk ops + stats + filters + pagination
+- `activities` — create, list by lead, recent, delete
+- `tasks` — list (filter: all/today/overdue/upcoming/completed), create, update, complete
+- `deals` — CRUD + stage move + pipeline (auto Slack notify on stage change)
+- `tags` — list, create, delete
+- `dashboard` — metrics (stats, charts, activity feed)
+- `import` — CSV/Excel upload, field mapping, BullMQ job, status poll, history
+- `scraper` — Google Maps, Justdial, IndiaMart, website contacts, email finder, tech stack
+- `ai` — enrich, batch enrich, ICP config, rescore, duplicate check, write-email, translate
+- `forms` — lead capture form builder + public submit endpoint
+- `templates` — email template CRUD
+- `email` — bulk send, history, stats, best-send-time analysis
+- `sequences` — drip sequence CRUD + enroll/unenroll
+- `webhooks` — outbound webhook config (10 events, HMAC-SHA256 signed)
+- `analytics` — conversion funnel, source performance, team performance, activity breakdown, revenue by month, AI revenue forecast
+- `workflows` — visual workflow CRUD + test run + execution history
+- `ai` (extended) — /query (Cmd+K), /coach/:userId, /deals/:id/analyze, /sdr/run, /write-email, /translate
+- `track` — open pixel + click redirect (no auth, called from email clients)
+- `voice` — Vapi.ai outbound AI calls, call list/detail, webhook for call events + auto transcript summarization (Features 28/29)
+- `whatsapp` — Twilio WhatsApp send + inbound webhook → Activity timeline (Feature 30)
+
+**Background workers**
+- `taskReminder.worker` — BullMQ, sends 24h + 1h email reminders before task due date
+- `import.worker` — processes CSV/Excel imports in background
+- `email.worker` — 10 concurrent, SendGrid delivery + tracking injection
+- `sequence.worker` — repeatable job every 30min, advances sequence enrollments
+
+**Automation (runs automatically)**
+- Auto Stage Mover — 2+ email opens → move Discovery deals to Proposal; click → Negotiation
+- Slack notifications — fires on email opened (hot lead), deal stage changed, deal won
+
+**Frontend pages**
+| Route | Status | Description |
+|-------|--------|-------------|
+| `/dashboard` | ✅ Full | Stats cards, line + bar charts, activity feed, top sources |
+| `/leads` | ✅ Full | Table, search, filters, pagination, create/edit, export |
+| `/leads/[id]` | ✅ Full | Profile, activities/tasks/deals/contacts/quotes/signatures tabs, AI enrich + proposal |
+| `/leads/import` | ✅ Full | 4-step CSV import wizard |
+| `/companies` | ✅ Full | Company list with search, industry filter |
+| `/companies/[id]` | ✅ Full | Company profile, tech stack, leads/deals/contacts tabs |
+| `/contacts` | ✅ Full | Contact list, search, pagination |
+| `/contacts/[id]` | ✅ Full | Contact profile, linked lead, activities, deals |
+| `/pipeline` | ✅ Full | Kanban board, drag-and-drop, add deal, export |
+| `/pipeline/[id]` | ✅ Full | Deal detail: stage mover, linked lead, metrics, notes |
+| `/tasks` | ✅ Full | List + board view, filter tabs, complete toggle, priority badges, create/edit |
+| `/tasks/[id]` | ✅ Full | Task detail: priority/due/status, linked lead card, complete + edit + delete |
+| `/quotes` | ✅ Full | Stats cards, filter tabs, line-item editor, print/PDF, payment link |
+| `/quotes/[id]` | ✅ Full | Quote detail: line items, totals, status actions, linked lead |
+| `/signatures` | ✅ Full | Stats cards, filter tabs, request table, copy link |
+| `/signatures/[id]` | ✅ Full | Signature request detail, status timeline, signer info |
+| `/scraper` | ✅ Full | 5 scraper tabs + email finder |
+| `/forms` | ✅ Full | Form builder, embed code, public `/f/[formId]` |
+| `/forms/[id]` | ✅ Full | Form preview, field list, public URL, embed code |
+| `/outreach` | ✅ Full | 5 tabs: Templates, Sequences, AI Writer, Bulk Send, History |
+| `/outreach/templates/[id]` | ✅ Full | Template detail: subject/body/variables/tags, edit/copy/delete |
+| `/outreach/sequences/[id]` | ✅ Full | Sequence detail: steps timeline, enrollment stats, enroll/unenroll |
+| `/settings` | ✅ Full | 7 tabs: Profile, Security, Team, Workspace, ICP, Integrations, Billing, Custom Fields |
+| `/automation` | ✅ Full | AI SDR Agent panel + Workflow list (links to canvas) |
+| `/automation/[id]` | ✅ Full | Workflow canvas: node palette, React Flow editor, config panel, run history |
+| `/analytics` | ✅ Full | 5 tabs: Overview, Funnel, Sources, Activity, Team (leaderboard + AI Coach) |
+| `/admin` | ✅ Full | System-wide stats, tenant table, system health row |
+| `/epc` | ✅ Full | 3-step workflow: postcode → address list → certificate detail + save |
+| `/epc/records` | ✅ Full | Searchable/filterable table, status badges, delete, pagination |
+| `/epc/records/[id]` | ✅ Full | EPC record detail: rating bars, certificate metadata, recommendations, notes |
+| `/epc/users` | ✅ Full | Admin workspace: user list, grant access form, per-user scope editor |
+| `/epc/tasks` | ✅ Full | EPC renewal tracker: filter chips, search, colour-coded expiry rows |
+
+**React Query hooks**
+- `useLeads`, `useLead`, `useCreateLead`, `useUpdateLead`, `useDeleteLead`, `useLeadStats`
+- `useDashboard`
+- `useDeals`, `useDeal`, `usePipeline`, `useCreateDeal`, `useUpdateDeal`, `useMoveDealStage`, `useDeleteDeal`
+- `useTasks`, `useTask`, `useCreateTask`, `useUpdateTask`, `useCompleteTask`, `useDeleteTask`
+- `useImport` (upload, preview, confirm, status, history)
+- `useTemplates`, `useCreateTemplate`, `useUpdateTemplate`, `useDeleteTemplate`
+- `useWriteEmail`, `useSendBulk`, `useEmailStats`, `useEmailHistory`, `useBestSendTime`
+- `useSequences`, `useCreateSequence`, `useUpdateSequence`, `useDeleteSequence`, `useEnrollLeads`, `useSequenceEnrollments`, `useUnenrollLead`
+- `useSettings` (profile, password, team, tenant, ICP, webhooks — 14 hooks total)
+- `useAnalytics` — useConversionFunnel, useSourcePerformance, useTeamPerformance, useActivityBreakdown, useRevenueByMonth, useRevenueForecast
+- `useWorkflows`, `useWorkflow`, `useCreateWorkflow`, `useUpdateWorkflow`, `useDeleteWorkflow`, `useTestWorkflow`, `useWorkflowExecutions`
+- `useDebounce`
+- `useEpc` — useEpcStats, useEpcRecords, useEpcRecord, useSearchEpc, useSaveEpcRecord, useCreateManualEpc, useUpdateEpcRecord, useDeleteEpcRecord, useEpcUsers, useCreateEpcUser, useUpdateEpcScopes, useUpdateEpcUserRole, useDeleteEpcUser
+
+**Installed packages (beyond initial setup)**
+- `@xyflow/react` v12 — React Flow for Workflow Builder canvas (web)
+- `@anthropic-ai/sdk` — Claude API (api, installed and ready)
+- `xlsx` — client-side Excel export (web)
+- `driver.js` — product tour/onboarding system (web)
+
+**Global UI features (header)**
+- `AiAssistant` — Cmd+K / Ctrl+K modal, natural language queries (show hot leads, overdue tasks, pipeline value, etc.)
+- `TourButton` — ? help button, page-specific tours for all 10 pages
+- `WelcomeModal` — shown once on first login, offers guided tour
+
+**DB schema models**
+Tenant, User, RefreshToken, Lead, Contact, Company, Deal, Activity, Task, EmailTemplate, Tag, LeadImport, LeadForm, IcpConfig, ScraperJob, **EmailLog**, **Sequence**, **SequenceEnrollment**, **Workflow**, **WorkflowExecution**
+
+---
+
+### WHAT IS BLOCKED (needs external API keys)
+| Feature | Blocked on |
+|---------|-----------|
+| Feature 27 — AI Reply Analyzer | SendGrid inbound email (parse webhook) |
+| Feature 31 — Meeting Scheduler | Google Calendar OAuth app |
+| Feature 36 — Gmail/Outlook Sync | Gmail API OAuth |
+| Feature 37 — Google Calendar Sync | Google Calendar OAuth |
+
+---
 
 ### Demo credentials
 ```
@@ -168,8 +273,14 @@ Rep:     rep@demo.bdcrm.com / Rep123!
 ---
 
 ### Feature 10 — Task & Reminder System
-**Status**: `[x]` DONE — Backend complete
-- Remaining: Tasks page UI (build after Feature 05)
+**Status**: `[x]` DONE — Full implementation complete
+- Backend: list, `GET /:id`, create, update, complete, delete — all wired
+- BullMQ task reminder worker (24h + 1h before due date)
+- Frontend `/tasks` page: filter tabs + board view, task rows (complete toggle, priority badge, lead link, smart due date label), create/edit dialogs
+- `/tasks/[id]` detail page: priority/due/status badges, linked lead card, complete + edit + delete
+- Lead profile tasks tab: Add task button + dialog (pre-fills leadId), complete toggle, priority badge
+- Dashboard "Tasks Due Today" card links to `/tasks`
+- `useTasks.ts` hooks: `useTasks`, `useTask`, `useCreateTask`, `useUpdateTask`, `useCompleteTask`, `useDeleteTask`
 
 ---
 
@@ -327,67 +438,55 @@ GOOGLE_PLACES_API_KEY=your-key-here
 > Weeks 8–12 · ~83 Claude sessions · Revenue driver
 
 ### Feature 22 — AI Cold Email Writer
-**Status**: `[ ]` TODO
-**Files**: `apps/api/src/modules/ai/aiEmail.service.ts`
-**Implementation**:
-- Input: lead data + tone (formal/casual/direct) + goal (demo/call/reply)
-- Call Gemini API with structured prompt including lead name, company, industry, pain points
-- Return subject + body
-
-**API endpoint**: `POST /api/v1/ai/write-email` — `{ leadId, tone, goal }`
+**Status**: `[x]` DONE
+- `POST /api/v1/ai/write-email` — `{ leadId, tone, goal }` → `{ subject, body }`
+- `apps/api/src/modules/ai/aiEmail.service.ts` — Gemini 1.5 Flash, structured JSON response
+- Tones: formal / casual / direct
+- Goals: book_demo / schedule_call / get_reply / send_quote
+- UI: AI Writer tab on `/outreach` page — lead selector, tone/goal radio pickers, generated result with copy + save-as-template
 
 ---
 
 ### Feature 23 — Email Sequence Builder
-**Status**: `[ ]` TODO (Hardest UI feature in Phase 3 — 10 sessions)
-**Files to create**:
-```
-apps/api/src/modules/sequences/sequence.service.ts
-apps/api/src/modules/sequences/sequence.controller.ts
-apps/api/src/modules/sequences/sequence.routes.ts
-apps/api/src/modules/sequences/sequence.worker.ts
-apps/web/src/app/(dashboard)/sequences/page.tsx
-apps/web/src/components/sequences/SequenceBuilder.tsx
-apps/web/src/components/sequences/SequenceStep.tsx
-```
-**New models**:
-```prisma
-model Sequence { id, tenantId, name, steps Json, isActive }
-model SequenceEnrollment { id, leadId, sequenceId, currentStep, status, nextRunAt }
-```
-**Implementation**: Visual builder — add steps (email, wait N days, condition: opened?). Worker runs every 30min, processes enrollments where `nextRunAt <= now()`.
+**Status**: `[x]` DONE
+- `Sequence` + `SequenceEnrollment` models added to schema (migration needed: `phase3_sequences`)
+- Backend: full CRUD + enroll/unenroll + `POST /:id/enroll` + `GET /:id/enrollments`
+- `apps/api/src/workers/sequence.worker.ts` — BullMQ repeatable job every 30min, processes due enrollments
+- Step execution: sends email (queues BullMQ job via emailQueue) → advances to next step → sets `nextRunAt` based on wait days
+- Frontend: "Sequences" tab on `/outreach` — sequence cards with step preview, create/edit builder dialog (add email step / wait step, reorder, remove), enroll dialog (shows current enrollments with status, add new leads with email)
+- `useSequences.ts` hooks: useSequences, useCreateSequence, useUpdateSequence, useDeleteSequence, useEnrollLeads, useSequenceEnrollments, useUnenrollLead
 
 ---
 
 ### Feature 24 — Bulk Email Sender
-**Status**: `[ ]` TODO
-**Files**: `apps/api/src/modules/email/bulkEmail.service.ts`
-**Implementation**:
-- Queue emails via BullMQ (max 10 concurrent jobs)
-- SendGrid for delivery
-- Rate limit: 100/day per tenant on free plan
-- Track sent count per tenant per day in Redis
+**Status**: `[x]` DONE
+- `POST /api/v1/email/send-bulk` — `{ leadIds, templateId?, subject, body }` → queues BullMQ jobs, returns `{ queued, skipped, dailyRemaining }`
+- `GET /api/v1/email/history` — paginated send history with open/click status
+- `GET /api/v1/email/stats` — sent/opened/clicked counts + daily limit tracking
+- Rate limit: 100/day per tenant tracked in Redis (key per date)
+- `apps/api/src/workers/email.worker.ts` — BullMQ worker, 10 concurrent, SendGrid delivery, injects open/click tracking into HTML
+- Variable personalisation per recipient: {{firstName}}, {{lastName}}, {{company}}, {{title}}
+- `apps/api/src/modules/email/bulkEmail.service.ts`
+- Frontend: "Bulk Send" tab on `/outreach` — lead checkbox picker, template selector, subject/body editor, result feedback; "History" tab with status badges + open/click indicators
 
 ---
 
 ### Feature 25 — Email Open & Click Tracking
-**Status**: `[ ]` TODO
-**Implementation**:
-- Open tracking: embed `<img src="/track/open/:trackingId">` in email body
-- Click tracking: replace all links with `/track/click/:trackingId?url=original`
-- On track hit: update EmailLog record, create Activity, check if should auto-move stage
-
-**New model**:
-```prisma
-model EmailLog { id, tenantId, leadId, subject, status, openedAt, clickedAt, trackingId }
-```
+**Status**: `[x]` DONE
+- `GET /track/open/:trackingId` — returns 1x1 GIF pixel, updates `EmailLog.openedAt`
+- `GET /track/click/:trackingId?url=...` — redirects to original URL, updates `EmailLog.clickedAt`
+- No auth required (called from email clients)
+- `EmailLog` model added to schema (migration: `phase3_email_tracking` — run `pnpm --filter @bd-crm/database db:migrate`)
+- Worker injects pixel + rewrites all `<a href>` links before sending
 
 ---
 
 ### Feature 26 — Email Template Library
-**Status**: `[ ]` TODO
-**Files**: `apps/web/src/app/(dashboard)/templates/page.tsx`
-**Implementation**: Template CRUD already in schema (`EmailTemplate` model). Build UI: template list, rich text editor (TipTap), preview, clone, tag, A/B test assignment.
+**Status**: `[x]` DONE
+- Backend: `GET/POST/GET/:id/PUT/:id/DELETE/:id /api/v1/templates` — full CRUD
+- `apps/api/src/modules/templates/templates.service.ts` + `templates.routes.ts`
+- Frontend: Templates tab on `/outreach` page — grid of template cards, create/edit dialog with name/subject/body/tags, variable insertion buttons ({{firstName}} etc.), preview toggle, copy button
+- `useTemplates.ts` hooks: useTemplates, useCreateTemplate, useUpdateTemplate, useDeleteTemplate, useWriteEmail
 
 ---
 
@@ -398,29 +497,35 @@ model EmailLog { id, tenantId, leadId, subject, status, openedAt, clickedAt, tra
 ---
 
 ### Feature 28 — AI Voice Call Agent
-**Status**: `[ ]` TODO (Hardest feature in Phase 3 — 12 sessions)
+**Status**: `[x]` BUILT (June 8, 2026) — needs Vapi assistant/voice plan verified on the account to actually place calls
 **Files**: `apps/api/src/modules/voice/vapi.service.ts`, `apps/api/src/modules/voice/vapi.routes.ts`
 **Implementation**:
-- Vapi.ai SDK: create assistant, start outbound call to lead's phone
-- Assistant script: intro → qualify (budget? timeline? pain point?) → book meeting
-- Webhook receives call events (started, ended, transcript)
-- Save transcript to Activity
+- `POST /api/v1/voice/calls` — starts an outbound call via Vapi REST API (`/call`) to the lead's phone, with an inline assistant (Gemini-powered): intro → qualify (budget/timeline/pain point) → book meeting
+- `GET /api/v1/voice/calls`, `GET /api/v1/voice/calls/:id` — list/inspect calls (status, transcript, summary, recording)
+- `POST /api/v1/voice/webhook` — receives Vapi call events (status-update, end-of-call-report), correlates via `vapiCallId`, stored on new `VoiceCall` model
+- On call end with a transcript, triggers Feature 29 summarization automatically
 
 ---
 
 ### Feature 29 — Call Transcription & Summary
-**Status**: `[ ]` TODO
+**Status**: `[x]` BUILT (June 8, 2026)
 **Files**: `apps/api/src/modules/voice/transcription.service.ts`
 **Implementation**:
-- Whisper runs locally via OpenAI Whisper API (free tier)
-- After transcription, send to Gemini: summarize in 3 bullet points, extract action items
-- Save summary to Activity, action items as Tasks
+- Transcript comes from Vapi's end-of-call report (no separate Whisper step needed — Vapi transcribes during the call)
+- `summarizeCall()` sends the transcript to Gemini 2.5 Flash: returns 3 bullet-point summary + action items (JSON)
+- Saves summary to `VoiceCall.summary`, full transcript + summary to an `Activity` (`call_made`), and creates a `Task` per action item (due in 24h, medium priority)
 
 ---
 
 ### Feature 30 — WhatsApp Integration
-**Status**: `[ ]` TODO
-**Implementation**: WhatsApp Business API via Twilio. Send template messages from lead profile. Receive replies via webhook. Store as Activities.
+**Status**: `[x]` BUILT (June 8, 2026)
+**Files**: `apps/api/src/modules/whatsapp/whatsapp.service.ts`, `apps/api/src/modules/whatsapp/whatsapp.routes.ts`
+**Implementation**:
+- `POST /api/v1/whatsapp/send` — sends a WhatsApp message to a lead via Twilio's Messages API (`From`/`To` prefixed `whatsapp:`), logs an `Activity` (`whatsapp_sent`)
+- `POST /api/v1/whatsapp/webhook` — receives inbound replies from Twilio (form-encoded), matches by phone number to a lead, logs an `Activity` (`whatsapp_received`) against the assigned rep (or an admin fallback)
+- New `ActivityType` enum values `whatsapp_sent` / `whatsapp_received` added via migration so messages show in the lead timeline alongside emails/calls
+
+**Note**: Twilio webhook URL (`/api/v1/whatsapp/webhook`) and Vapi webhook URL (`/api/v1/voice/webhook`) need to be registered in their respective dashboards once the API has a public URL (e.g. via ngrok in dev, or the production domain).
 
 ---
 
@@ -435,14 +540,18 @@ model EmailLog { id, tenantId, leadId, subject, status, openedAt, clickedAt, tra
 ---
 
 ### Feature 32 — Multilingual Outreach
-**Status**: `[ ]` TODO
-**Implementation**: `POST /api/v1/ai/translate` — `{ text, targetLanguage }`. Call Gemini. Supported: Hindi, Punjabi, Arabic, Tamil, Telugu. Add language selector to email compose UI.
+**Status**: `[x]` DONE
+- `POST /api/v1/ai/translate` — `{ text, targetLanguage }` → `{ translated, targetLanguage }` — calls Gemini 1.5 Flash
 
 ---
 
 ### Feature 33 — Smart Follow-up Scheduler
-**Status**: `[ ]` TODO
-**Implementation**: Analyze per-lead email open history (time of day, day of week). Suggest best send time. Store in `Lead.bestContactTime`. Show in email compose UI.
+**Status**: `[x]` DONE
+- `GET /api/v1/email/best-time?leadId=xxx` — analyzes EmailLog open timestamps for that lead, returns `{ bestHour, bestDay, bestHourLabel, confidence, sampleSize, message }`
+- `GET /api/v1/email/best-time` (no leadId) — tenant-wide analysis across all opens
+- Requires ≥3 data points; returns sensible default (9am Tuesday) if insufficient data
+- UI: AI Writer tab — blue hint bar appears when a lead with enough open history is selected; Bulk Send tab — tenant-wide best time banner at the top
+- `useBestSendTime(leadId?)` hook in `useTemplates.ts`
 
 ---
 
@@ -450,26 +559,25 @@ model EmailLog { id, tenantId, leadId, subject, status, openedAt, clickedAt, tra
 > Weeks 13–15 · ~68 Claude sessions · Makes it hands-free
 
 ### Feature 34 — Visual Workflow Builder
-**Status**: `[ ]` TODO (Hardest feature in entire project — 14 sessions)
-**Tech**: React Flow (`@xyflow/react`) for node-based editor.
-**Files to create**:
-```
-apps/web/src/app/(dashboard)/workflows/page.tsx
-apps/web/src/components/workflows/WorkflowCanvas.tsx
-apps/web/src/components/workflows/nodes/TriggerNode.tsx
-apps/web/src/components/workflows/nodes/ActionNode.tsx
-apps/web/src/components/workflows/nodes/ConditionNode.tsx
-apps/api/src/modules/workflows/workflow.service.ts
-apps/api/src/modules/workflows/workflow.worker.ts
-```
-**Triggers**: Lead created, stage changed, email opened, email replied, score changed
-**Actions**: Send email, create task, move stage, assign to user, add tag, wait N days, webhook call
+**Status**: `[x]` DONE
+- `Workflow` + `WorkflowExecution` models added to schema — migration `phase3_outreach` applied ✅
+- Backend: full CRUD + `POST /:id/test` (manual test run) + `GET /:id/executions`
+- Execution engine: BFS traversal from trigger node → executes each action node in order
+- Trigger types: lead.created, lead.stage_changed, email.opened, email.clicked, deal.won
+- Action types: send_email, create_task, move_stage, add_tag, wait, webhook
+- `triggerWorkflows()` called from `leads.service.ts` on `createLead` → fires matching active workflows
+- Frontend: `/automation` page — list view (cards with active/draft badge) + React Flow canvas editor
+- Canvas: left palette (drag triggers/actions), main canvas (connect nodes), right config panel (per node-type config fields), top bar (save, test, activate, execution history dialog)
+- `useWorkflows.ts` hooks: useWorkflows, useWorkflow, useCreateWorkflow, useUpdateWorkflow, useDeleteWorkflow, useTestWorkflow, useWorkflowExecutions
 
 ---
 
 ### Feature 35 — Auto Stage Mover
-**Status**: `[ ]` TODO
-**Implementation**: Rules-based engine. Tenant configures: "When lead opens email 2+ times → move to Proposal". Run check in email.worker.ts after each open/reply event.
+**Status**: `[x]` DONE
+- Rule 1: Lead opens 2+ emails → auto-move discovery deals to Proposal + log Activity
+- Rule 2: Lead clicks an email link → auto-move proposal deals to Negotiation + log Activity
+- `apps/api/src/modules/automation/stageRules.service.ts` — called from tracking routes after open/click events
+- Fires Slack notification on deal move
 
 ---
 
@@ -486,7 +594,10 @@ apps/api/src/modules/workflows/workflow.worker.ts
 ---
 
 ### Feature 38 — AI SDR Agent
-**Status**: `[ ]` TODO (Hardest AI feature — 16 sessions)
+**Status**: `[x]` DONE
+- `POST /api/v1/ai/sdr/run` — finds uncontacted leads (score ≥50), writes personalised cold email per lead via Gemini, queues for sending, marks lead as contacted, logs activity
+- `apps/api/src/workers/sdr.worker.ts` — BullMQ cron job, runs daily at 9am for all active tenants
+- UI: Automation page → AI SDR Agent panel at top — "Run now" button + live log output + stats (leads processed, emails sent, skipped)
 **Implementation**: Autonomous loop agent using Claude API (claude-sonnet-4-6).
 - Given: ICP config + territory
 - Agent loop: search leads → enrich → score → write email → send → check reply → follow up
@@ -496,23 +607,28 @@ apps/api/src/modules/workflows/workflow.worker.ts
 ---
 
 ### Feature 39 — Slack Notifications
-**Status**: `[ ]` TODO
-**Files**: `apps/api/src/modules/integrations/slack.service.ts`
-**Implementation**: Slack Incoming Webhooks. Notify on: email opened (hot lead), email replied, stage changed to Closed Won. Tenant configures webhook URL in settings.
+**Status**: `[x]` DONE
+- `apps/api/src/modules/integrations/slack.service.ts` — `notifyEmailOpened`, `notifyDealWon`, `notifyStageChange`
+- Triggered from: email tracking routes (open event), deals service (stage change)
+- Configure via `SLACK_WEBHOOK_URL` env var; per-tenant config UI in Settings → Integrations tab
 
 ---
 
 ### Feature 40 — Webhook System
-**Status**: `[ ]` TODO
-**Files**: `apps/api/src/modules/webhooks/webhook.service.ts`
-**Outbound**: On any CRM event, POST to tenant-configured URLs. Queue via BullMQ with retry. Sign payload with HMAC-SHA256.
-**Inbound**: `/api/v1/webhooks/:type` — receive events from SendGrid, Vapi, Twilio.
+**Status**: `[x]` DONE (outbound)
+- `GET/PUT /api/v1/webhooks/config` — get/set webhook URL + secret + event list
+- `apps/api/src/modules/webhooks/webhook.service.ts` — `fireWebhook(tenantId, event, data)` — HMAC-SHA256 signed payload
+- 10 events: lead.created/updated/deleted, deal.created/stage_changed/won, task.created/completed, email.opened/clicked
+- UI: Settings → Integrations tab — webhook URL, secret, event checkbox grid
+- Inbound (SendGrid/Vapi/Twilio webhooks) — deferred, needs external setup
 
 ---
 
 ### Feature 41 — Zapier / Make Integration
-**Status**: `[ ]` TODO
-**Implementation**: Expose REST triggers + actions. Publish as Zapier partner app or use webhook-based integration. Document API for Make.com.
+**Status**: `[x]` DONE (webhook-based)
+- `POST /api/v1/webhooks/test` — sends a test `lead.created` payload to configured URL
+- "Test connection" button in Settings → Integrations
+- Make.com / Zapier: use the existing webhook system (`PUT /webhooks/config`) to receive any of 10 CRM events
 
 ---
 
@@ -520,66 +636,67 @@ apps/api/src/modules/workflows/workflow.worker.ts
 > Weeks 16–18 · ~67 Claude sessions · Closes more deals
 
 ### Feature 42 — Advanced Dashboard
-**Status**: `[ ]` TODO
-**Files**: `apps/web/src/app/(dashboard)/analytics/page.tsx`
-**Charts**: Recharts library. Pipeline value by stage (bar), leads by source (pie), activity over time (line), conversion rate funnel.
-
----
+**Status**: `[x]` DONE — `/analytics` page, Overview tab: KPI cards (revenue, leads, win rate, deals won), monthly revenue bar chart, AI forecast
 
 ### Feature 43 — Conversion Funnel Report
-**Status**: `[ ]` TODO
-**Implementation**: Track how many leads enter each stage, how many progress to next, average time in stage. Funnel visualization component.
-
----
+**Status**: `[x]` DONE — Funnel tab: horizontal bars per status (% of total), stage-to-stage conversion rate badges
 
 ### Feature 44 — AI Revenue Forecasting
-**Status**: `[ ]` TODO
-**Implementation**: Gemini prompt: given current pipeline (stage, value, probability, close date, lead score), predict this month's likely revenue. Show confidence range. Update daily via BullMQ cron.
-
----
+**Status**: `[x]` DONE — Gemini 1.5 Flash, returns low/likely/high + reasoning. `GET /api/v1/analytics/revenue-forecast`
 
 ### Feature 45 — Source Analytics
-**Status**: `[ ]` TODO
-**Implementation**: Group leads by source, calculate: conversion rate (new → won), average deal value, average time to close. Display as sortable table + bar chart.
-
----
+**Status**: `[x]` DONE — Sources tab: pie chart (leads by source) + performance table (win rate, revenue per source). `GET /api/v1/analytics/source-performance`
 
 ### Feature 46 — Team Performance Report
-**Status**: `[ ]` TODO
-**Implementation**: Per-user metrics: leads assigned, emails sent, calls made, deals closed, total revenue. Leaderboard table. Manager-only view.
+**Status**: `[x]` DONE — Team tab: leaderboard with 🥇🥈🥉, per-user stats (leads/activities/tasks/deals/revenue), horizontal bar chart. `GET /api/v1/analytics/team-performance`
 
 ---
 
 ### Feature 47 — Win/Loss AI Analysis
-**Status**: `[ ]` TODO
-**Implementation**: On deal close, call Gemini with: lead data, all activities, all email subjects, time in each stage. Return: 3 reasons for outcome. Save to Deal record.
+**Status**: `[x]` DONE
+- `POST /api/v1/ai/deals/:id/analyze` — Gemini analyzes lead + all activities → returns 3 reasons + recommendation
+- Result saved as Activity (type: note) on the lead
+- UI: ⋮ menu on closed deal cards → "AI Analysis" → dialog shows reasons with ✅/❌ icons and recommendation
 
 ---
 
 ### Feature 48 — AI Proposal Generator
-**Status**: `[ ]` TODO
-**Files**: `apps/api/src/modules/ai/proposal.service.ts`
-**Implementation**: Gemini generates proposal text from lead data. Use `pdf-lib` or `puppeteer` to render to PDF with tenant branding. Store in Cloudflare R2. Email link to lead.
+**Status**: `[x]` DONE (HTML)
+- `POST /api/v1/ai/leads/:id/proposal` — Gemini generates full branded proposal from lead + tenant data
+- Returns styled HTML (printable to PDF via browser Ctrl+P)
+- UI: Lead profile header → "Generate Proposal" button → preview modal with print/copy buttons
+- PDF via cloud service deferred (R2 storage, Cloudflare)
 
 ---
 
 ### Feature 49 — Quote & Invoice Builder
-**Status**: `[ ]` TODO
-**Files**: `apps/web/src/app/(dashboard)/quotes/page.tsx`
-**New model**: `Quote { id, tenantId, leadId, items Json, total, status, razorpayLink, sentAt }`
-**Implementation**: Line-item editor, subtotal/tax/total. Generate PDF. Send via email. Integrate Razorpay payment link.
+**Status**: `[x]` DONE (Razorpay payment links deferred)
+- DB: `Quote` model — id, tenantId, leadId, title, items (Json), subtotal, taxRate, total, currency, status, notes, sentAt
+- Migration: `20260522000001_feat_quotes_esign` applied
+- API: `GET/POST /api/v1/quotes`, `GET/PUT/DELETE /:id`, `POST /:id/send`, `PUT /:id/status`
+- Stats: `GET /api/v1/quotes/stats`
+- Frontend: `/quotes` page — stats cards, filter tabs, quote table, line-item editor dialog, print/PDF, status actions
+- Sidebar: Quotes nav item added
 
 ---
 
 ### Feature 50 — e-Signature Tool
-**Status**: `[ ]` TODO (Hard — 10 sessions)
-**Implementation**: Canvas-based signature capture. Or integrate DocuSign/HelloSign API. Track: sent, viewed, signed, declined. Audit trail in Activity log.
+**Status**: `[x]` DONE (canvas-based, no DocuSign needed)
+- DB: `Signature` model — id, tenantId, leadId, quoteId?, title, signerName, signerEmail, status, signatureData, token, sentAt/viewedAt/signedAt/declinedAt
+- Migration: `20260522000002_feat_signatures` applied
+- API: `GET/POST /api/v1/signatures`, `POST /:id/send`, `DELETE /:id`
+- Public sign page: `/sign/[token]` — view doc → draw signature on canvas → submit / decline
+- Dashboard page: `/signatures` — stats, filter tabs, table with copy link / send / delete
+- Audit trail: Activity logged on send + sign + decline
+- Sidebar: Signatures nav item added
 
 ---
 
 ### Feature 51 — Export to PDF / Excel
-**Status**: `[ ]` TODO
-**Implementation**: Lead list → XLSX via `xlsx` package (already installed). Pipeline view → PDF via `puppeteer`. Add "Export" button to all list/report views.
+**Status**: `[x]` DONE (Excel)
+- `apps/web/src/lib/export.ts` — `exportLeads()`, `exportDeals()`, `exportEmailHistory()` — client-side XLSX generation
+- "Export" button added to Leads page and Pipeline page
+- PDF export deferred (needs puppeteer)
 
 ---
 
@@ -587,63 +704,84 @@ apps/api/src/modules/workflows/workflow.worker.ts
 > Weeks 19–20 · ~82 Claude sessions · Ship the product
 
 ### Feature 52 — Multi-Tenant Architecture
-**Status**: `[s]` SCAFFOLDED — Schema + tenantId isolation done, billing limits not yet enforced
-**Remaining work**:
-- [ ] Add PostgreSQL Row Level Security policies via migration
-- [ ] Verify every query in every service includes `WHERE tenantId = req.user.tenantId`
-- [ ] Tenant settings page: `apps/web/src/app/(dashboard)/settings/page.tsx`
+**Status**: `[x]` DONE — RLS policies applied, all service queries verified, RefreshToken hardened
+**Completed**:
+- [x] PostgreSQL Row Level Security policies via migration `20260521163000_feat_rls_policies` — all 19 tenant-scoped tables
+- [x] All 22 service files audited — every query includes `tenantId` in WHERE clause (audit: May 21, 2026)
+- [x] `RefreshToken` model: added `tenantId` field + FK constraint + index (migration `feat_whitlabel_rls`)
+- [x] `auth.service.ts`: refresh token create now includes `tenantId`
+- [x] Settings page built (Profile, Security, Team, Workspace, ICP Config, Integrations)
 
 ---
 
 ### Feature 53 — Subscription & Billing
-**Status**: `[ ]` TODO (Critical — 10 sessions, never use free tools here)
-**New models**: `Subscription { id, tenantId, plan, status, razorpaySubscriptionId, currentPeriodEnd }`
-**Implementation**:
-- Razorpay for India (primary), Stripe for international
-- Plans: Free (100 leads), Starter ₹999/mo, Growth ₹2999/mo, Enterprise custom
-- Trial: 14 days full access
-- On payment failure: downgrade to free, notify via email
-- Enforce limits: check lead count before create, check feature flags before API calls
+**Status**: `[x]` DONE (Razorpay payment processing deferred)
+- DB: `Subscription` model — id, tenantId, plan, status, trialEndsAt, currentPeriodEnd, razorpaySubscriptionId
+- Migration: `20260522000003_feat_subscriptions` applied
+- API: `GET /api/v1/billing/status`, `GET /billing/plans`, `POST /billing/upgrade`
+- Plan enforcement: lead create checks plan limit → returns 402 with upgrade prompt
+- 14-day trial auto-created for new tenants on first billing status check
+- Settings → Billing tab: current plan card with usage bar, plan comparison grid, upgrade buttons
+- Plans: Free (100 leads), Starter ₹999 (1K leads), Growth ₹2,999 (10K leads), Enterprise (unlimited)
 
 ---
 
 ### Feature 54 — AI Website Chatbot Widget
-**Status**: `[ ]` TODO
-**Files**: `apps/web/src/app/widget/[tenantId]/page.tsx` (iframe embed)
-**Implementation**: Floating chat bubble. Gemini powers responses. Qualify visitor: name → email → need → auto-create lead in CRM.
+**Status**: `[x]` DONE
+- Public page at `/widget/[tenantId]` — no auth, embeds via `<iframe>` on any website
+- Floating chat bubble, Gemini-powered conversation
+- Qualification flow: greeting → name → company → email → need/pain point → auto-creates lead in CRM
+- `POST /api/v1/widget/:tenantId/chat` — stateless, context passed per message
+- Embed code: `<iframe src="http://localhost:3000/widget/TENANT_ID" ...>`
 
 ---
 
 ### Feature 55 — CRM AI Assistant
-**Status**: `[ ]` TODO
-**Files**: `apps/web/src/components/ai/AiAssistant.tsx`
-**Implementation**: Natural language query bar (Cmd+K). Call `/api/v1/ai/query` → Gemini converts to Prisma query → return formatted results. Examples: "show hot leads in Delhi", "who hasn't been contacted in 7 days".
+**Status**: `[x]` DONE
+- `POST /api/v1/ai/query` — Gemini classifies intent → executes Prisma query → returns results
+- Cmd+K / Ctrl+K opens modal anywhere in app
+- Supports: leads (status, search, tags, score), deals (stage), tasks (filter), dashboard KPIs
+- Click results to navigate directly to lead/deal/task
+- Suggestion chips for quick queries
 
 ---
 
 ### Feature 56 — Sales Coach AI
-**Status**: `[ ]` TODO
-**Implementation**: Weekly Gemini analysis per sales rep: review last 20 emails sent, last 10 call transcripts. Return improvement tips. Save as `CoachingReport` model.
+**Status**: `[x]` DONE
+- `GET /api/v1/ai/coach/:userId` — Gemini analyzes rep's week (activities, tasks, deals) → score/highlights/improvements/focus/motivation
+- UI: Analytics → Team tab → "Coach" button per rep → dialog with score gauge, highlights (green), improvements (orange), this week's focus, motivational note
 
 ---
 
 ### Feature 57 — Mobile App
-**Status**: `[ ]` TODO (Hard — 16 sessions)
-**Files**: `apps/mobile/` — React Native with Expo
-**Scope**: Auth, lead list, lead profile, activities, tasks, basic pipeline view. No scrapers/sequences on mobile.
+**Status**: `[x]` DONE — Expo + React Native scaffold complete
+- `apps/mobile/` — Expo SDK 56, TypeScript, React Navigation v7
+- **Screens**: Login, Dashboard (stats + activity feed), Leads list (search + pagination), Lead detail (activities/tasks/deals tabs), Tasks (filter tabs + complete toggle), Pipeline (stage columns + value summary), Settings (profile + logout)
+- **Auth**: AsyncStorage JWT, auto-login on relaunch, token injected via Axios interceptor
+- **Navigation**: Bottom tabs (Dashboard, Leads, Tasks, Pipeline, Settings) + Stack within Leads
+- **Run**: `cd apps/mobile && npx expo start` → scan QR with Expo Go app
+- **Note**: Change `API_BASE` in `src/api/client.ts` to your machine's IP when testing on device
 
 ---
 
 ### Feature 58 — White-Label Option
-**Status**: `[ ]` TODO
-**Implementation**: Per-tenant: custom domain (CNAME), logo upload to R2, primary color theme. Add `customDomain`, `logoUrl`, `primaryColor` fields to Tenant model. Middleware reads tenant from domain.
+**Status**: `[x]` DONE (core fields — R2 logo upload deferred)
+**Completed**:
+- [x] `logoUrl`, `primaryColor` added to Tenant model (migration `feat_whitlabel_rls`)
+- [x] `GET/PUT /auth/tenant` now returns/accepts `logoUrl`, `primaryColor` with hex color validation
+- [x] Settings → Workspace tab: "White-label branding" section (logo URL, color picker, custom domain display)
+- [x] Sidebar: shows tenant logo image when `logoUrl` is set, falls back to company name
+- Custom domain routing (CNAME + middleware): deferred — requires CDN/DNS setup
 
 ---
 
 ### Feature 59 — Admin Super Panel
-**Status**: `[ ]` TODO
-**Files**: `apps/web/src/app/admin/page.tsx` — separate route, admin role only
-**Implementation**: Table of all tenants, usage stats, subscription status, ability to impersonate tenant, manual billing overrides.
+**Status**: `[x]` DONE
+- `/admin` route — requires admin role, separate from dashboard layout
+- Stats: total tenants, users, leads, deals, emails sent, workflows active
+- Tenant table: name, plan, user count, lead count, created date
+- Quick stats cards: system health overview
+- `GET /api/v1/admin/stats` — aggregated system metrics (admin only)
 
 ---
 
@@ -655,18 +793,338 @@ apps/api/src/modules/workflows/workflow.worker.ts
 - [x] Helmet.js on Express
 - [x] SQL injection impossible via Prisma (parameterized queries)
 - [x] Row-level tenantId check on every service query
-- [ ] Sanitize all scraper inputs (never pass user input directly to shell commands)
-- [ ] CSRF protection on forms
-- [ ] XSS: sanitize any HTML stored in DB before rendering
+- [x] Sanitize all scraper inputs — `sanitizeText()`, `isValidHttpUrl()`, `sanitizeDomain()` helpers in `scraper.routes.ts`
+- [x] CSRF: mitigated by architecture — all state-changing routes require `Authorization: Bearer` header (not cookies); refreshToken cookie is scoped to `/api/v1/auth` path only
+- [x] XSS: `SafeHtml` component + `sanitizeHtml()` utility added (`apps/web/src/lib/sanitize.ts`) using DOMPurify — use for any HTML rendered from DB
 
 ### Performance Checklist
 - [x] All list endpoints paginated (max 50 per page)
 - [x] DB indexes already in schema
-- [ ] Redis caching for: AI enrichment results (7d TTL), dashboard stats (5min TTL)
-- [ ] N+1 queries: use Prisma `include` instead of separate queries in loops
+- [x] Redis caching: AI enrichment (7d TTL, was already done), dashboard stats (5min TTL added May 22)
+- [x] Dashboard cache invalidation fires on lead create + deal stage change
+- [x] N+1 queries: Prisma `include` used throughout — no raw loops over separate queries
 
 ### Email Deliverability
-- [ ] SPF, DKIM, DMARC records documented
-- [ ] SendGrid domain authentication
-- [ ] Unsubscribe link in every marketing email
-- [ ] Bounce rate monitoring (< 2%)
+- [ ] SPF, DKIM, DMARC records — configure in DNS after domain is set up
+- [ ] SendGrid domain authentication — follow SendGrid dashboard once API key is set
+- [x] Unsubscribe link in every outgoing bulk email — `EmailUnsubscribe` model, `/track/unsubscribe/:token` endpoint, injected by email worker; unsubscribed addresses are skipped on future sends
+- [ ] Bounce rate monitoring — requires SendGrid event webhook (inbound)
+
+---
+
+## EPC TOOL INTEGRATION
+> Sourced from: `E:\EPC-Tool` — merged into CRM as native sidebar module
+> Goal: Staff use EPC inside CRM; clients get a shareable public link per property.
+
+### EPC Phase 1 — Staff Sidebar ✅ COMPLETE (May 25, 2026)
+- [x] `EpcRecord` + `EpcSearchLog` models added to `packages/database/prisma/schema.prisma`
+- [x] Migration `20260525201108_feat_epc_records` applied
+- [x] `shareToken` field on EpcRecord (unique cuid) — ready for Phase 2 client sharing
+- [x] Express module at `apps/api/src/modules/epc/`
+  - [x] `lib/epc-types.ts` — all EPC types + renewal status enums
+  - [x] `lib/epc-utils.ts` — date, status, expiry window, isRenewalStatus helpers
+  - [x] `lib/epc-mapper.ts` — raw API → Prisma data mapper, normalizePostcode
+  - [x] `lib/epc-provider.ts` — MockEpcProvider + OpenDataEpcProvider + factory
+  - [x] `lib/epc-validation.ts` — Zod schemas: epcSearchSchema, manualEpcSchema, epcCertificateInputSchema
+  - [x] `epc.service.ts` — search, save, manual, list, get, update, delete, stats
+  - [x] `epc.routes.ts` — 8 Express routes, all use `authenticate` middleware
+- [x] Routes registered at `/api/v1/epc` in `apps/api/src/index.ts`
+- [x] `apps/web/src/hooks/useEpc.ts` — 7 React Query hooks
+- [x] `/epc` page — postcode search, results with rating badges + save buttons, stats cards, manual entry form
+- [x] `/epc/records` page — searchable/filterable table, status badges, delete with confirm, pagination
+- [x] Sidebar nav item added (Home icon, label: EPC)
+- [x] `/epc/:path*` added to NextAuth middleware matcher
+- [x] Mock mode default — works without any API key (test with postcode `HA1 1AA`)
+
+**API routes:**
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/v1/epc/search` | Search by postcode (mock or real EPC API) |
+| GET | `/api/v1/epc/stats` | Total/valid/expired/expiringSoon/manual counts |
+| GET | `/api/v1/epc/records` | List records (search, status, renewalStatus, page, take) |
+| POST | `/api/v1/epc/records` | Save a record from search result |
+| POST | `/api/v1/epc/records/manual` | Create manual EPC entry |
+| GET | `/api/v1/epc/records/:id` | Get single record |
+| PATCH | `/api/v1/epc/records/:id` | Update record |
+| DELETE | `/api/v1/epc/records/:id` | Delete record |
+
+**Env vars (optional — defaults to mock mode):**
+```env
+USE_MOCK_EPC_PROVIDER=false          # set to false to use real API
+EPC_API_BASE_URL=https://epc.opendatacommunities.org/api/v1/domestic/search
+EPC_API_KEY=your-key                 # or use EPC_API_USERNAME + EPC_API_PASSWORD
+EPC_API_USERNAME=your-username
+EPC_API_PASSWORD=your-password
+```
+
+### EPC Phase 1B — 3-Step Search Workflow + User Access ✅ COMPLETE (May 26, 2026)
+
+**3-step search workflow (replicates original EPC Tool exactly):**
+- [x] `apps/web/src/app/api/postcode/lookup/route.ts` — Next.js API proxy to Postcodes.io (free, no auth), returns normalised postcode + district/county/region/country/lat/lng
+- [x] `apps/web/src/lib/epc-date-utils.ts` — `parseDate()`, `formatDate()` (en-GB), `getStatusLabel()` utilities
+- [x] `apps/web/src/components/epc/EpcRatingBadge.tsx` — A-G badge; `size="sm"` compact, `size="lg"` full bar chart with colour coding (A=emerald → G=rose)
+- [x] `apps/web/src/components/epc/EpcStatusBadge.tsx` — pill badge: VALID (green), EXPIRED (red), MANUAL_ENTRY (amber), other (gray)
+- [x] `apps/web/src/components/epc/EpcEnergyRatingGraph.tsx` — official UK SVG energy rating chart (A-G bands, score ranges, chevron markers for current + potential), `svgRef` prop for PNG download
+- [x] `apps/web/src/components/epc/EpcAssessmentSections.tsx` — 3-column grid: assessor contact, accreditation contact, assessment metadata
+- [x] `apps/web/src/components/epc/EpcAddressCard.tsx` — property card with rating badge, status badge, match confidence %, type, floor area, dates; "View EPC" button
+- [x] `apps/web/src/components/epc/EpcAddressResults.tsx` — list of `EpcAddressCard` with loading/error/empty states
+- [x] `apps/web/src/components/epc/EpcResultPreview.tsx` — full certificate detail: energy rating graph, all fields grid, assessment sections, raw API collapsible, Download PNG, Save EPC Record, View Certificate link
+- [x] `/epc` page completely rewritten — 3-step flow with `StepIndicator`, `PostcodeSidebar`, `AddressFilterPanel` (rating/status/property type/built form/floor area dropdowns + text search), `EpcAddressResults`, `EpcResultPreview`
+- [x] `GET /api/v1/epc/certificate/:id` — new route + `getCertificateDetail()` in `epc.service.ts`
+- [x] `apps/web/src/hooks/useEpc.ts` — fixed double `/api/v1` prefix bug (all 7 paths); all hooks now use `/epc/...` not `/api/v1/epc/...`
+
+**EPC user access system (admin workspace):**
+- [x] `EpcAccessGrant` Prisma model: `(userId, scope)` unique, tenant-scoped, cascading deletes — applied to DB
+- [x] `apps/api/src/modules/epc/epc-users.service.ts` — 12 scope definitions across 4 groups (Pages/Actions/Record details/Admin); `listEpcUsers`, `createEpcUser`, `updateEpcScopes`, `updateEpcUserRole`, `deleteEpcUser`, `getEpcScopes` — all DB ops via `prisma.$queryRaw`/`$executeRaw` (Prisma client not yet regenerated)
+- [x] EPC user routes added to `epc.routes.ts`: `GET/POST /api/v1/epc/users`, `PUT /api/v1/epc/users/:id/scopes`, `PUT /api/v1/epc/users/:id/role`, `DELETE /api/v1/epc/users/:id` — all admin-only
+- [x] `apps/web/src/app/(dashboard)/epc/users/page.tsx` — admin workspace: stats row (total/admins/standard/saved records), "Grant access" form (name/email/password + admin checkbox + grouped scope checkboxes with Select all/Clear all), user cards with Edit panel (name/password/admin toggle) + Access panel (scope editor per user)
+- [x] `apps/web/src/app/(dashboard)/epc/tasks/page.tsx` — renewal tracker: filter chips (All/Expired/Expiring soon/Valid with counts), address+postcode search, colour-coded record rows (red=expired, amber=≤90d, green=valid)
+- [x] `apps/web/src/hooks/useEpc.ts` — added `useEpcUsers`, `useCreateEpcUser`, `useUpdateEpcScopes`, `useUpdateEpcUserRole`, `useDeleteEpcUser` hooks + `EpcUser`/`EpcScopeDef` TypeScript interfaces
+
+**Sidebar:**
+- [x] EPC flat nav link replaced with expandable sub-menu (auto-opens on any `/epc` route): Dashboard → `/epc`, Records → `/epc/records`, Tasks → `/epc/tasks`, Users → `/epc/users`
+- [x] Sidebar nav scrolls without visible scrollbar (`scrollbar-width:none` + `[&::-webkit-scrollbar]:hidden`)
+
+**New API routes summary:**
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/v1/epc/certificate/:id` | Full certificate detail from EPC provider |
+| GET | `/api/v1/epc/users` | List all users + EPC scopes + saved record counts (admin) |
+| POST | `/api/v1/epc/users` | Create CRM user with EPC access + initial scopes (admin) |
+| PUT | `/api/v1/epc/users/:id/scopes` | Replace all EPC scope grants for a user (admin) |
+| PUT | `/api/v1/epc/users/:id/role` | Toggle admin / standard role (admin) |
+| DELETE | `/api/v1/epc/users/:id` | Delete user (admin, cannot self-delete) |
+
+**Pending (Prisma client):**
+- [ ] After next server restart with no file locks, run `pnpm --filter @bd-crm/database db:generate` to regenerate Prisma client with typed `prisma.epcAccessGrant` — until then raw SQL is used
+
+---
+
+### EPC Phase 2 — Client Sharing [ ] PENDING
+- [ ] Public page: `apps/web/src/app/epc/share/[token]/page.tsx` (no auth, reads EpcRecord by shareToken)
+- [ ] "Copy share link" button on each record row in `/epc/records` page
+- [ ] Optional: let client fill in missing details (pre-fill manual form via token)
+- `shareToken` field already in DB — no migration needed
+
+**Files to create:**
+- `apps/web/src/app/epc/share/[token]/page.tsx` — public page, no dashboard layout
+- `apps/api/src/modules/epc/epc.routes.ts` — add `GET /api/v1/epc/share/:token` (no auth route)
+
+### Other Tools (planned)
+- [ ] Tool 2 — TBD (user to provide path)
+- [ ] Tool 3 — TBD (user to provide path)
+
+---
+
+## WORK DONE BUT NOT IN ORIGINAL TASK LIST
+> Completed June 2, 2026 — added retroactively
+
+### Inner Screen — Task Detail (`/tasks/[id]`)
+**Status**: `[x]` DONE
+- `GET /tasks/:id` backend endpoint (controller + route)
+- `useTask(id)` React Query hook
+- Full detail page: title, priority/status/due-date badges, description, linked lead card, assigned user, metrics row
+- Complete button, edit dialog (title/desc/due/priority), delete with confirm
+- Task titles in list page now link to detail page
+
+### Inner Screen — EPC Record Detail (`/epc/records/[id]`)
+**Status**: `[x]` DONE
+- Full detail page using existing `useEpcRecord(id)` hook
+- Energy rating bars (current → potential) with A-G color coding
+- Certificate metadata grid: assessment date, valid until, floor area, built form, saved by
+- Improvement recommendations list (if present in data)
+- Editable notes section with patch API
+- Delete with confirm, link to external certificate URL
+- EPC records list rows now clickable to detail page
+
+### Inner Screen — Workflow Canvas Page (`/automation/[id]`)
+**Status**: `[x]` DONE
+- Workflow canvas extracted to a dedicated routed page
+- Full React Flow editor: node palette (5 triggers, 6 actions), drag+connect canvas, per-node config panel
+- Top bar: name edit, active/draft badge, save, test run, activate/deactivate, run history dialog
+- Execution history: status badge, relative time, step-by-step log
+- Automation list "Edit" and "New workflow" now navigate to `/automation/[id]` instead of inline state
+
+### Inner Screen — Admin Panel (`/admin`)
+**Status**: `[x]` DONE
+- System-wide stat cards: tenants, users, leads, deals, emails, tasks, activities, active today
+- Tenant table: name, ID, user/lead/deal counts, created date, last active
+- System health row: API, Database, Job Queue status badges
+- Admin role guard (non-admins see access-denied state)
+- Admin link added to sidebar (below EPC, above Settings)
+- `/admin/:path*` added to NextAuth middleware matcher
+
+### Detail Pages Built (pre-existing, not tracked)
+**Status**: `[x]` DONE
+- `/pipeline/[id]` — Deal detail: stage mover, deal metrics, linked lead, add note, edit/delete
+- `/quotes/[id]` — Quote detail: line items table, totals, status actions, payment link, print/PDF, edit items
+- `/signatures/[id]` — Signature detail: signer info, status timeline, signature image, send/copy/delete
+- `/contacts/[id]` — Contact profile: info, linked lead, activities, deals
+- `/companies/[id]` — Company profile: stats row, tech stack, leads/deals/contacts tabs, activity feed
+- `/forms/[id]` — Form detail: field list, public URL, embed code
+- `/outreach/templates/[id]` — Template detail: subject/body/variables/tags, edit/copy/delete
+- `/outreach/sequences/[id]` — Sequence detail: steps timeline, enrollment stats, enroll/unenroll leads
+
+---
+
+## PHASE 7 — NEXT FEATURES (ROADMAP)
+> Prioritised by impact vs build effort
+
+### HIGH PRIORITY
+
+### Feature 60 — Notification Center
+**Status**: `[ ]` TODO
+- In-app bell icon in header showing unread count
+- Notification feed: deal moved, task overdue, email opened, lead assigned, quote viewed
+- Mark as read / mark all read
+- `Notification` model: tenantId, userId, type, title, body, entityId, entityType, isRead, createdAt
+- Backend: `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all`
+- BullMQ creates notifications on key events (deal won, task due, email opened)
+- Frontend: dropdown from bell icon, grouped by date, click to navigate to entity
+
+---
+
+### Feature 61 — Two-Factor Authentication (2FA)
+**Status**: `[ ]` TODO
+- TOTP-based (Google Authenticator / Authy compatible)
+- Setup flow: generate secret → show QR code → verify 6-digit code → enable
+- Login flow: after password → prompt for 6-digit TOTP code
+- Backup codes (10 one-time codes on enable)
+- Backend: `POST /auth/2fa/setup`, `POST /auth/2fa/verify`, `POST /auth/2fa/disable`
+- DB: `User.twoFactorSecret`, `User.twoFactorEnabled`, `User.backupCodes[]`
+- Settings → Security tab: "Enable 2FA" section with QR code setup
+
+---
+
+### Feature 62 — Advanced Global Search
+**Status**: `[ ]` TODO
+- Search bar in header (replaces current Cmd+K AI only)
+- Full-text search across: leads, companies, contacts, deals, tasks, notes
+- Results grouped by type with type icon and subtitle
+- Keyboard navigation (↑↓ to move, Enter to navigate)
+- Backend: `GET /search?q=&types=leads,deals` — parallel Prisma `contains` queries
+- Recent searches saved to localStorage
+- Filter by entity type chips
+
+---
+
+### Feature 63 — Document Attachments
+**Status**: `[ ]` TODO
+- Attach files to leads and deals (PDF, DOCX, images, spreadsheets)
+- `Attachment` model: tenantId, leadId?, dealId?, name, url, size, mimeType, uploadedBy
+- File upload: multer → save to disk/S3 (local path for now)
+- `GET/POST /api/v1/attachments` + `DELETE /api/v1/attachments/:id`
+- UI: Attachments tab on lead profile + deal detail — file list with icon, size, uploader, download/delete
+
+---
+
+### Feature 64 — Lead Routing Rules
+**Status**: `[ ]` TODO
+- Auto-assign incoming leads to reps based on rules
+- Rule types: round-robin, by source, by territory (city/country), by lead score range, by tag
+- `LeadRoutingRule` model: tenantId, name, condition (JSON), assignToUserId, priority, isActive
+- Backend: `GET/POST/PUT/DELETE /api/v1/routing-rules` + trigger on lead create
+- UI: Settings → new "Lead Routing" tab — rule list, create rule dialog (condition builder + assignee picker)
+
+---
+
+### Feature 65 — Product Catalog
+**Status**: `[ ]` TODO
+- Manage products/services for the quote builder
+- `Product` model: tenantId, name, description, price, unit, currency, category, isActive
+- Backend: `GET/POST/PUT/DELETE /api/v1/products`
+- UI: Settings → Products tab — product list/grid, create/edit dialog
+- Quote builder: "Add from catalog" button — product picker pre-fills name/price/unit
+
+---
+
+### Feature 66 — Goals & Targets
+**Status**: `[ ]` TODO
+- Revenue/activity targets per user per month
+- `Goal` model: tenantId, userId, type (revenue/calls/emails/deals), targetValue, period (YYYY-MM), currentValue
+- Backend: `GET/POST/PUT /api/v1/goals`
+- UI: Analytics → Team tab: progress bars under each rep showing goal vs actual
+- Admin can set team goals; reps can see their own
+
+---
+
+### Feature 67 — Audit Log
+**Status**: `[ ]` TODO
+- System-wide immutable audit trail for compliance
+- `AuditLog` model: tenantId, userId, action (create/update/delete/login/export), entity, entityId, changes (JSON), ip, userAgent, createdAt
+- Log key events: lead changes, user logins, data exports, settings changes, bulk deletes
+- Backend: `GET /api/v1/audit-logs` — paginated, filter by user/action/entity/date
+- UI: Admin panel → new "Audit Log" tab — table with user, action, entity, timestamp, IP
+
+---
+
+### MEDIUM PRIORITY
+
+### Feature 68 — Pipeline Forecast View
+**Status**: `[ ]` TODO
+- Forecast tab on `/pipeline` page
+- Groups deals by expected close date (this week / this month / next month / Q+1)
+- Shows weighted value (value × probability) per bucket
+- Bar chart: actual vs weighted forecast per month
+- Uses existing deals + probability data — no new DB models
+
+---
+
+### Feature 69 — Task Templates
+**Status**: `[ ]` TODO
+- Predefined task sequences for common sales processes (e.g. "Discovery sequence: 5 tasks")
+- `TaskTemplate` model: tenantId, name, tasks (JSON array of { title, daysOffset, priority })
+- Backend: `GET/POST/PUT/DELETE /api/v1/task-templates` + `POST /:id/apply` (creates tasks for a lead)
+- UI: Tasks page → "Apply template" button in create dialog — pick template → auto-creates task sequence on lead
+
+---
+
+### Feature 70 — Daily / Weekly Digest Email
+**Status**: `[ ]` TODO
+- BullMQ cron sends each user a daily/weekly summary email
+- Daily digest: tasks due today, overdue tasks, leads added yesterday, deals moved
+- Weekly digest: week's activity count, deals won, emails sent, top rep
+- Opt-in/out in Settings → Security (notification preferences)
+- Template uses existing Nodemailer setup
+
+---
+
+### Feature 71 — EPC Phase 2 — Client Sharing
+**Status**: `[ ]` TODO
+- Public page: `apps/web/src/app/epc/share/[token]/page.tsx` (no auth, reads EpcRecord by shareToken)
+- "Copy share link" button on each record row in `/epc/records` page
+- API: `GET /api/v1/epc/share/:token` — no auth route, returns sanitized record data
+- Page: shows address, EPC rating graph, certificate metadata, download PNG button
+- `shareToken` field already in DB — no migration needed
+
+---
+
+### Feature 72 — Onboarding Checklist
+**Status**: `[ ]` TODO
+- First-login checklist for new tenants (shown on dashboard until complete)
+- Steps: Add first lead ✓ · Import leads · Configure ICP · Set up email template · Create first task · Add team member
+- `OnboardingProgress` stored in tenant settings (JSON field or separate model)
+- Dismissable progress bar in dashboard header
+- Backend: `GET/PUT /api/v1/onboarding` — track completed steps per tenant
+
+---
+
+### Feature 73 — Custom Report Builder
+**Status**: `[ ]` TODO
+- Drag-and-drop report builder with configurable dimensions and metrics
+- Report types: leads by status/source/date, deal value by stage/month, activity breakdown, team comparison
+- Save/name reports, schedule email delivery
+- `SavedReport` model: tenantId, name, config (JSON), createdBy, lastRunAt
+- Export to CSV/Excel/PDF
+- UI: New `/reports` page in sidebar
+
+---
+
+### Feature 74 — Public API + API Keys
+**Status**: `[ ]` TODO
+- Let customers build integrations against their CRM tenant via API key
+- `ApiKey` model: tenantId, name, key (hashed), scopes[], lastUsedAt, isActive
+- Backend: `GET/POST/DELETE /api/v1/api-keys`
+- Key auth middleware: `Authorization: ApiKey <key>` — validates hash, extracts tenant
+- Settings → Integrations tab: API Keys section (generate/revoke keys, show scopes)
+- Swagger docs auto-documents all tenant-facing endpoints

@@ -1,7 +1,32 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
+import path from 'path';
+import fs from 'fs';
+import multer from 'multer';
 import { UserRole } from '@bd-crm/shared';
 import * as authService from './auth.service';
+import { prisma } from '@bd-crm/database';
+
+const logoStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    const dir = path.resolve(process.cwd(), 'uploads', 'logos');
+    fs.mkdirSync(dir, { recursive: true });
+    cb(null, dir);
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.png';
+    cb(null, `${(req as any).user!.tenantId}${ext}`);
+  },
+});
+
+export const logoUpload = multer({
+  storage: logoStorage,
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (/^image\/(png|jpeg|gif|svg\+xml|webp)$/.test(file.mimetype)) cb(null, true);
+    else cb(new Error('Only image files are allowed (png, jpg, gif, svg, webp)'));
+  },
+});
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -110,9 +135,79 @@ export async function logout(req: Request, res: Response): Promise<void> {
 
 export async function me(req: Request, res: Response): Promise<void> {
   const user = await authService.getMe(req.user!.userId);
-  if (!user) {
-    res.status(404).json({ error: 'User not found' });
-    return;
-  }
+  if (!user) { res.status(404).json({ error: 'User not found' }); return; }
   res.json(user);
+}
+
+export async function updateProfile(req: Request, res: Response): Promise<void> {
+  const { name } = req.body as { name?: string };
+  if (!name?.trim()) { res.status(422).json({ error: 'name is required' }); return; }
+  const user = await authService.updateProfile(req.user!.userId, { name: name.trim() });
+  res.json(user);
+}
+
+export async function changePassword(req: Request, res: Response): Promise<void> {
+  const { currentPassword, newPassword } = req.body as { currentPassword?: string; newPassword?: string };
+  if (!currentPassword || !newPassword) { res.status(422).json({ error: 'currentPassword and newPassword are required' }); return; }
+  if (newPassword.length < 8) { res.status(422).json({ error: 'New password must be at least 8 characters' }); return; }
+  const result = await authService.changePassword(req.user!.userId, currentPassword, newPassword);
+  if (!result.success) { res.status(400).json({ error: result.error }); return; }
+  res.json({ success: true });
+}
+
+export async function listTeamMembers(req: Request, res: Response): Promise<void> {
+  if (!['admin', 'manager'].includes(req.user!.role)) { res.status(403).json({ error: 'Access denied' }); return; }
+  const users = await authService.listTeamMembers(req.user!.tenantId);
+  res.json(users);
+}
+
+export async function updateUserRole(req: Request, res: Response): Promise<void> {
+  if (req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: 'Admin only' }); return; }
+  const { role } = req.body as { role?: string };
+  if (!role || !Object.values(UserRole).includes(role as UserRole)) { res.status(422).json({ error: 'Invalid role' }); return; }
+  if (req.params['id'] === req.user!.userId) { res.status(400).json({ error: 'Cannot change your own role' }); return; }
+  const user = await authService.updateUserRole(req.params['id']!, req.user!.tenantId, role as UserRole);
+  if (!user) { res.status(404).json({ error: 'User not found' }); return; }
+  res.json(user);
+}
+
+export async function toggleUserActive(req: Request, res: Response): Promise<void> {
+  if (req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: 'Admin only' }); return; }
+  if (req.params['id'] === req.user!.userId) { res.status(400).json({ error: 'Cannot deactivate yourself' }); return; }
+  const { isActive } = req.body as { isActive?: boolean };
+  if (typeof isActive !== 'boolean') { res.status(422).json({ error: 'isActive (boolean) is required' }); return; }
+  const user = await authService.toggleUserActive(req.params['id']!, req.user!.tenantId, isActive);
+  if (!user) { res.status(404).json({ error: 'User not found' }); return; }
+  res.json(user);
+}
+
+export async function getTenant(req: Request, res: Response): Promise<void> {
+  const tenant = await authService.getTenant(req.user!.tenantId);
+  if (!tenant) { res.status(404).json({ error: 'Tenant not found' }); return; }
+  res.json(tenant);
+}
+
+export async function updateTenant(req: Request, res: Response): Promise<void> {
+  if (req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: 'Admin only' }); return; }
+  const { name, logoUrl, primaryColor } = req.body as { name?: string; logoUrl?: string | null; primaryColor?: string | null };
+  if (name !== undefined && !name.trim()) { res.status(422).json({ error: 'name cannot be empty' }); return; }
+  if (primaryColor !== undefined && primaryColor !== null && !/^#[0-9a-fA-F]{6}$/.test(primaryColor)) {
+    res.status(422).json({ error: 'primaryColor must be a valid hex color (e.g. #6366f1)' }); return;
+  }
+  const tenant = await authService.updateTenant(req.user!.tenantId, {
+    ...(name !== undefined && { name: name.trim() }),
+    ...(logoUrl !== undefined && { logoUrl: logoUrl || null }),
+    ...(primaryColor !== undefined && { primaryColor: primaryColor || null }),
+  });
+  res.json(tenant);
+}
+
+export async function uploadLogo(req: Request, res: Response): Promise<void> {
+  if (req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: 'Admin only' }); return; }
+  const file = (req as any).file as Express.Multer.File | undefined;
+  if (!file) { res.status(422).json({ error: 'No file uploaded' }); return; }
+  const base = (process.env['API_URL'] ?? 'http://localhost:4000').replace(/\/$/, '');
+  const logoUrl = `${base}/uploads/logos/${file.filename}`;
+  await prisma.tenant.update({ where: { id: req.user!.tenantId }, data: { logoUrl } });
+  res.json({ logoUrl });
 }

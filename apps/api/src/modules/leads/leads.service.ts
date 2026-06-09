@@ -1,6 +1,8 @@
 import { Prisma, LeadStatus as PrismaLeadStatus } from '@bd-crm/database';
 import { LeadFilters, CreateLeadRequest, UpdateLeadRequest, PAGINATION } from '@bd-crm/shared';
 import { prisma } from '@bd-crm/database';
+import { triggerWorkflows } from '../workflows/workflow.service';
+import { invalidateDashboardCache } from '../dashboard/dashboard.service';
 
 function buildWhere(tenantId: string, filters: LeadFilters): Prisma.LeadWhereInput {
   const where: Prisma.LeadWhereInput = { tenantId, isDeleted: false };
@@ -65,16 +67,20 @@ export async function getLeadById(id: string, tenantId: string) {
     include: {
       assignedUser: { select: userSelect },
       contacts: true,
-      activities: { orderBy: { createdAt: 'desc' }, take: 10, include: { user: { select: userSelect } } },
-      tasks: { where: { isCompleted: false }, orderBy: { dueDate: 'asc' } },
+      activities: { orderBy: { createdAt: 'desc' }, take: 20, include: { user: { select: userSelect } } },
+      tasks: { orderBy: [{ isCompleted: 'asc' }, { dueDate: 'asc' }] },
       deals: { orderBy: { createdAt: 'desc' } },
+      emailLogs: { orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, subject: true, toEmail: true, status: true, openedAt: true, clickedAt: true, createdAt: true } },
     },
   });
 }
 
 export async function createLead(data: CreateLeadRequest, tenantId: string) {
   if (!data.email && !data.phone) throw new Error('At least one of email or phone is required');
-  return prisma.lead.create({ data: { ...data, tenantId, tags: data.tags ?? [] } });
+  const lead = await prisma.lead.create({ data: { ...data, tenantId, tags: data.tags ?? [] } });
+  triggerWorkflows(tenantId, 'lead.created', lead.id).catch(() => {});
+  invalidateDashboardCache(tenantId).catch(() => {});
+  return lead;
 }
 
 export async function updateLead(id: string, tenantId: string, data: UpdateLeadRequest) {

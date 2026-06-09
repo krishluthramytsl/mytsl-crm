@@ -2,25 +2,36 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import { LeadStatus, LeadSource, UserRole } from '@bd-crm/shared';
 import * as leadsService from './leads.service';
+import { checkLeadLimit } from '../billing/billing.service';
+
+// Accepts any string — if it doesn't look like a URL, silently converts to ''
+const urlField = z.preprocess(
+  (v) => {
+    if (typeof v !== 'string') return '';
+    const t = v.trim();
+    return t.startsWith('http://') || t.startsWith('https://') ? t : '';
+  },
+  z.string().url().optional().or(z.literal(''))
+);
 
 const leadBaseSchema = z.object({
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
-  email: z.string().email().optional(),
-  phone: z.string().optional(),
-  company: z.string().optional(),
-  title: z.string().optional(),
-  industry: z.string().optional(),
+  firstName: z.string().trim().min(1),
+  lastName: z.string().trim().min(1),
+  email: z.string().trim().email().optional().or(z.literal('')),
+  phone: z.string().trim().optional(),
+  company: z.string().trim().optional(),
+  title: z.string().trim().optional(),
+  industry: z.string().trim().optional(),
   source: z.nativeEnum(LeadSource).optional(),
   status: z.nativeEnum(LeadStatus).optional(),
   score: z.number().int().min(0).max(100).optional(),
   assignedTo: z.string().optional(),
   tags: z.array(z.string()).optional(),
-  notes: z.string().optional(),
-  website: z.string().url().optional().or(z.literal('')),
-  linkedinUrl: z.string().url().optional().or(z.literal('')),
-  location: z.string().optional(),
-  country: z.string().optional(),
+  notes: z.string().trim().optional(),
+  website: urlField,
+  linkedinUrl: urlField,
+  location: z.string().trim().optional(),
+  country: z.string().trim().optional(),
 });
 
 const createLeadSchema = leadBaseSchema.refine((d) => d.email || d.phone, { message: 'At least one of email or phone is required' });
@@ -66,6 +77,13 @@ export async function getById(req: Request, res: Response): Promise<void> {
 export async function create(req: Request, res: Response): Promise<void> {
   const parse = createLeadSchema.safeParse(req.body);
   if (!parse.success) { const first = parse.error.errors[0]; res.status(422).json({ error: first?.message ?? 'Validation failed', field: first?.path.join('.') }); return; }
+
+  const limit = await checkLeadLimit(req.user!.tenantId);
+  if (!limit.allowed) {
+    res.status(402).json({ error: `Lead limit reached (${limit.current}/${limit.limit}) on your ${limit.plan} plan. Upgrade to add more leads.`, code: 'LEAD_LIMIT_REACHED', current: limit.current, limit: limit.limit, plan: limit.plan });
+    return;
+  }
+
   const lead = await leadsService.createLead(parse.data, req.user!.tenantId);
   res.status(201).json(lead);
 }

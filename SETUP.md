@@ -322,6 +322,10 @@ Rep:     rep@demo.bdcrm.com    /  Rep123!
 - [x] Migration 1: `init` — all Phase 1 models
 - [x] Migration 2: `phase2_lead_gen` — IcpConfig + ScraperJob
 - [x] Migration 3: `phase2_forms_scraper` — LeadForm
+- [x] `EmailLog` model — tracks every sent email + openedAt + clickedAt + trackingId
+- [x] `Sequence` model — multi-step drip campaign definition (steps as JSON)
+- [x] `SequenceEnrollment` model — per-lead enrollment state + currentStep + nextRunAt + status
+- [x] Migration 4: `phase3_outreach` — **APPLIED** (May 18, 2026)
 
 ### Backend API (`apps/api`)
 - [x] Express server with helmet, cors, cookie-parser
@@ -334,7 +338,7 @@ Rep:     rep@demo.bdcrm.com    /  Rep123!
 - [x] Tenant scope middleware
 - [x] Rate limiting (login: 5/15min, API: 100/min, import: 3/hr)
 - [x] Redis connection
-- [x] BullMQ queues (task-reminders, lead-imports, emails)
+- [x] BullMQ queues (task-reminders, lead-imports, emails, sequence-processor)
 - [x] Swagger docs at `/api-docs` with all endpoints documented
 
 **Auth module** (`/api/v1/auth`):
@@ -410,7 +414,7 @@ Rep:     rep@demo.bdcrm.com    /  Rep123!
 - [x] React Query provider with 30s stale time
 - [x] NextAuth SessionProvider
 - [x] Axios instance with JWT auto-attach + 401 redirect
-- [x] Route protection middleware (all /dashboard/* routes)
+- [x] Route protection middleware (all dashboard routes: /dashboard, /leads, /pipeline, /tasks, /scraper, /forms, /outreach, /automation, /analytics, /settings)
 - [x] `cn()` utility (clsx + tailwind-merge)
 - [x] `formatCurrency()` utility
 - [x] `formatDate()` utility
@@ -494,12 +498,144 @@ Rep:     rep@demo.bdcrm.com    /  Rep123!
 - [x] Import button added to Leads page header
 - [x] API: upload, preview, confirm, status, history — all wired
 
-**Placeholder pages** (shell only):
-- [x] `/tasks` — Coming soon placeholder
-- [x] `/outreach` — Coming soon placeholder
-- [x] `/automation` — Coming soon placeholder
-- [x] `/analytics` — Coming soon placeholder
-- [x] `/settings` — Coming soon placeholder
+**Tasks page** (`/tasks`):
+- [x] Filter tabs: All · Today · Overdue · Upcoming · Completed
+- [x] Task rows: complete toggle (circle → checkmark), title (strikethrough when done), lead name link, smart due date label (red = overdue, orange = today, yellow = tomorrow), assigned user, priority badge (color-coded)
+- [x] Empty state per filter with contextual message
+- [x] "Add Task" dialog: lead selector, title, description, due date, priority
+- [x] Pagination for >25 tasks
+
+**Lead profile tasks tab** (updated):
+- [x] "Add task" button pre-fills leadId — no need to select lead again
+- [x] Complete toggle on each task row
+- [x] Priority badge per task
+
+**Dashboard**:
+- [x] "Tasks Due Today" stat card links to `/tasks`
+
+**Settings page** (`/settings`) — 6 tabs:
+- [x] **Profile tab** — edit display name, email (read-only), role badge
+- [x] **Security tab** — change password with current/new/confirm validation
+- [x] **Team tab** — list all users with avatar, name, email, role badge; invite dialog (name/email/temp password/role); admin can change role via inline dropdown; admin can deactivate/reactivate users
+- [x] **Workspace tab** — edit company/tenant name, view plan badge + created date (admin only)
+- [x] **ICP Config tab** — tag-style inputs for industries, company sizes, locations, tech keywords; "Rescore all leads" button triggers background job (admin only)
+- [x] **Integrations tab** — Slack webhook info, outbound webhook URL + secret + event checkbox grid (10 events, HMAC-SHA256 signed) (admin only)
+- [x] Non-admin users see Profile + Security + Team tabs only
+
+**Auth API** (new settings endpoints):
+- [x] `PUT /auth/profile` — update own name
+- [x] `PUT /auth/password` — change own password (bcrypt verify current)
+- [x] `GET /auth/users` — list team members (admin/manager)
+- [x] `PUT /auth/users/:id/role` — change user role (admin only)
+- [x] `PUT /auth/users/:id/active` — activate/deactivate user (admin only)
+- [x] `GET /auth/tenant` — get tenant info
+- [x] `PUT /auth/tenant` — update tenant name (admin only)
+
+**Outreach page** (`/outreach`) — 5 tabs:
+- [x] **Templates** — grid of template cards, create/edit dialog with name/subject/body/tags, variable insertion buttons ({{firstName}} etc.), preview toggle, copy button
+- [x] **Sequences** — multi-step drip builder, email + wait steps, reorder/remove, enroll dialog (shows current enrollments with status, add new leads), pause/resume sequence
+- [x] **AI Writer** — lead selector + tone (formal/casual/direct) + goal (demo/call/reply/quote) → Gemini generates subject+body → copy or save as template; shows best send time hint if ≥3 data points
+- [x] **Bulk Send** — checkbox picker for leads with emails, template selector (auto-fills subject/body), send queue → result shows queued/skipped/remaining; stats row (sent/opened/clicked/today); best send time banner
+- [x] **History** — paginated log of all sent emails with status badge (queued/sent/failed) + opened/clicked indicators
+
+**Phase 3 API** (new):
+- [x] `GET/POST/PUT/:id/DELETE/:id /api/v1/templates` — email template CRUD
+- [x] `POST /api/v1/ai/write-email` — Gemini cold email writer (tone + goal)
+- [x] `POST /api/v1/ai/translate` — Gemini multilingual translation
+- [x] `POST /api/v1/email/send-bulk` — bulk send via BullMQ (100/day limit, personalisation variables)
+- [x] `GET /api/v1/email/history` — paginated send history
+- [x] `GET /api/v1/email/stats` — open/click/send counts
+- [x] `GET /api/v1/email/best-time?leadId=` — smart follow-up timing analysis
+- [x] `GET /track/open/:trackingId` — 1x1 pixel open tracker (no auth)
+- [x] `GET /track/click/:trackingId?url=...` — click redirect + track (no auth)
+- [x] `GET/POST/PUT/:id/DELETE/:id /api/v1/sequences` — sequence CRUD
+- [x] `POST /api/v1/sequences/:id/enroll` — enroll leads into sequence
+- [x] `GET /api/v1/sequences/:id/enrollments` — view enrolled leads + status
+- [x] `POST /api/v1/sequences/:id/unenroll/:leadId` — stop a lead's enrollment
+- [x] `GET/PUT /api/v1/webhooks/config` — outbound webhook config
+
+**Phase 4 API (automation)**:
+- [x] Auto Stage Mover — 2+ opens → Discovery→Proposal; click → Proposal→Negotiation (fires from tracking routes)
+- [x] Slack notifications — hot lead alert, deal stage change, deal won (via `SLACK_WEBHOOK_URL` env)
+- [x] Outbound webhooks — 10 events, HMAC-SHA256 signed payloads
+- [x] `GET/POST/PUT/:id/DELETE/:id /api/v1/workflows` — workflow CRUD
+- [x] `POST /api/v1/workflows/:id/test` — manual test run
+- [x] `GET /api/v1/workflows/:id/executions` — execution history + logs
+
+**Phase 5 API (analytics)**:
+- [x] `GET /api/v1/analytics/conversion-funnel` — lead status funnel with conversion rates
+- [x] `GET /api/v1/analytics/source-performance` — per-source win rate + revenue
+- [x] `GET /api/v1/analytics/team-performance` — per-user leaderboard stats
+- [x] `GET /api/v1/analytics/activity-breakdown` — by type + daily over 30 days
+- [x] `GET /api/v1/analytics/revenue-by-month` — 6-month revenue history
+- [x] `GET /api/v1/analytics/revenue-forecast` — Gemini AI forecast (low/likely/high)
+
+**Phase 4/5/6 AI API** (extended):
+- [x] `POST /api/v1/ai/sdr/run` — AI SDR Agent: finds uncontacted leads, writes Gemini emails, queues sends, marks contacted
+- [x] `POST /api/v1/ai/query` — Cmd+K natural language CRM query (leads/deals/tasks/dashboard)
+- [x] `GET /api/v1/ai/coach/:userId` — Sales Coach AI: weekly rep performance analysis
+- [x] `POST /api/v1/ai/deals/:id/analyze` — Win/Loss AI Analysis: 3 reasons + recommendation
+- [x] `POST /api/v1/ai/leads/:id/proposal` — AI Proposal Generator: branded HTML proposal
+- [x] `POST /api/v1/widget/:tenantId/chat` — AI Website Chatbot: qualifies visitors, creates leads
+- [x] `GET /api/v1/admin/stats` — Admin Panel: system-wide stats (admin only)
+- [x] `POST /api/v1/webhooks/test` — Zapier/Make test webhook
+
+**Background workers** (all started automatically by `apps/api/src/index.ts`):
+- [x] `taskReminder.worker` — 24h + 1h reminders before task due date
+- [x] `import.worker` — CSV/Excel background processing
+- [x] `email.worker` — 10 concurrent, SendGrid + tracking injection
+- [x] `sequence.worker` — repeatable every 30min, advances sequence enrollments
+- [x] `sdr.worker` — AI SDR Agent, BullMQ cron daily at 9am
+
+**✅ Migration applied** — `20260518131107_phase3_outreach`
+Tables added: `email_logs`, `sequences`, `sequence_enrollments`, `workflows`, `workflow_executions`
+
+**Packages installed (Phase 3/4/5)**:
+- `@xyflow/react` v12 — React Flow for Workflow Builder (web)
+- `@anthropic-ai/sdk` — Claude API, ready for AI SDR Agent (api)
+- `xlsx` — client-side Excel export (web)
+
+**New env vars needed** (optional):
+```env
+SENDGRID_API_KEY=your-key     # enables real email delivery (falls back to JSON log without it)
+EMAIL_FROM=you@company.com    # sender address
+API_URL=http://localhost:4000 # for open/click tracking pixel URLs
+```
+
+**Automation page** (`/automation`):
+- [x] **AI SDR Agent panel** — "Run now" button, live log output, stats (emails sent/skipped), daily 9am auto-run
+- [x] Workflow list — cards with name, node count, run count, active/draft badge, edit/activate/delete
+- [x] React Flow canvas editor — left node palette (5 triggers + 6 actions), drag to canvas, connect with edges
+- [x] Right config panel — per-node-type fields (email: template + subject; task: title/days/priority; stage: status picker; tag: name; wait: days; webhook: URL)
+- [x] Top bar — workflow name input, save, test run, activate/deactivate, execution history dialog
+- [x] Execution history — status badge (completed/failed/running), step-by-step log output
+
+**Analytics page** (`/analytics`):
+- [x] **Overview tab** — KPI cards (revenue, leads, win rate, deals won) + monthly revenue bar chart + Gemini AI forecast (low/likely/high)
+- [x] **Funnel tab** — lead status horizontal bars (% of total) + stage-to-stage conversion rate badges (green/yellow/red)
+- [x] **Sources tab** — pie chart (leads by source) + performance table (total leads, won leads, win rate %, revenue)
+- [x] **Activity tab** — daily activity line chart (30 days) + bar chart by activity type
+- [x] **Team tab** — leaderboard table (🥇🥈🥉) with per-rep stats + "Coach" button per rep → AI coaching report dialog
+
+**Pipeline page** (`/pipeline`) — updates:
+- [x] AI Analysis on closed deals — ⋮ menu → "AI Analysis" → Gemini explains why deal was won/lost (3 reasons + recommendation)
+
+**Header** — global features:
+- [x] Cmd+K / Ctrl+K — AI Assistant modal (natural language queries)
+- [x] ? button — guided tour for every page
+- [x] Welcome modal — shown once on first login
+
+**New pages (Phase 6)**:
+- [x] `/widget/[tenantId]` — AI Website Chatbot (public, embeddable via iframe, Gemini-powered)
+- [x] `/admin` — Admin Super Panel (admin role only, system-wide stats + tenant table)
+
+**Lead profile** — updates:
+- [x] "Generate Proposal" button → AI generates branded HTML proposal → preview + print modal
+
+**Export** (Feature 51):
+- [x] Leads page — "Export" button → downloads leads as `.xlsx`
+- [x] Pipeline page — "Export" button → downloads deals as `.xlsx`
+- [x] `apps/web/src/lib/export.ts` — `exportLeads()`, `exportDeals()`, `exportEmailHistory()`
 
 ### React Query Hooks
 - [x] `useLeads(filters)` — paginated leads list
@@ -519,11 +655,39 @@ Rep:     rep@demo.bdcrm.com    /  Rep123!
 - [x] `useConfirmImport()` — confirm mappings + start job
 - [x] `useImportStatus()` — poll with auto-refetch while processing
 - [x] `useImportHistory()` — list past imports
-- [x] `useDeals(filters)` — deals list with filters
-- [x] `usePipeline()` — all deals for Kanban board
-- [x] `useCreateDeal()` — create + invalidate
-- [x] `useMoveDealStage()` — stage move + optimistic update
-- [x] `useDeleteDeal()` — delete + invalidate
+- [x] `useTasks(filters)` — paginated task list (filter: all/today/overdue/upcoming/completed)
+- [x] `useCreateTask()` — create + invalidate tasks + leads cache
+- [x] `useCompleteTask()` — complete + invalidate tasks + leads cache
+- [x] `useProfile()` — get own user profile
+- [x] `useUpdateProfile()` — update name
+- [x] `useChangePassword()` — change password
+- [x] `useTeamMembers()` — list all tenant users
+- [x] `useInviteUser()` — create new team member
+- [x] `useUpdateUserRole()` — change user role
+- [x] `useToggleUserActive()` — activate/deactivate user
+- [x] `useTenant()` — get tenant info
+- [x] `useUpdateTenant()` — update tenant name
+- [x] `useIcpConfig()` — get ICP config
+- [x] `useUpdateIcpConfig()` — update ICP config
+- [x] `useRescoreLeads()` — trigger background rescore
+- [x] `useWebhookConfig()` — get webhook config
+- [x] `useUpdateWebhookConfig()` — save webhook URL + events
+- [x] `useTemplates()` — list email templates
+- [x] `useCreateTemplate()` — create template
+- [x] `useUpdateTemplate()` — update template
+- [x] `useDeleteTemplate()` — delete template
+- [x] `useWriteEmail()` — AI cold email generation
+- [x] `useSendBulk()` — bulk send to selected leads
+- [x] `useEmailStats()` — sent/opened/clicked counts
+- [x] `useEmailHistory(page)` — paginated send history
+- [x] `useBestSendTime(leadId?)` — smart send time suggestion
+- [x] `useSequences()` — list sequences
+- [x] `useCreateSequence()` — create drip sequence
+- [x] `useUpdateSequence()` — update sequence
+- [x] `useDeleteSequence()` — delete sequence
+- [x] `useEnrollLeads()` — enroll leads into sequence
+- [x] `useSequenceEnrollments(sequenceId)` — view enrollment status
+- [x] `useUnenrollLead()` — stop a lead's enrollment
 
 ---
 
@@ -659,3 +823,75 @@ pnpm approve-builds
 5. **Feature flags**: Check `packages/shared/src/constants.ts` — some features are toggled off by default
 6. **Multi-tenancy**: Every DB query must include `tenantId`. Never skip this.
 7. **API versioning**: All routes are at `/api/v1/` — never add routes without the version prefix
+
+---
+
+## EPC TOOL INTEGRATION (added May 25, 2026)
+> Original tool location: `E:\EPC-Tool`
+> Status: Phase 1 (staff) ✅ DONE · Phase 2 (client sharing) 🔄 PENDING
+
+### What was integrated
+EPC Vault — UK energy performance certificate lookup — merged natively into BD CRM. Staff access it via the sidebar. Clients will get shareable public links (Phase 2).
+
+### EPC pages
+| Route | Description |
+|-------|-------------|
+| `/epc` | Search by postcode, save results, manual entry, stats cards |
+| `/epc/records` | Table of all saved records — searchable, filterable, deleteable |
+| `/epc/share/[token]` | **Phase 2** — Public client-facing page (not yet built) |
+
+### EPC API routes (`/api/v1/epc/*`)
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/epc/search` | Search by postcode (mock or real API) |
+| GET | `/epc/stats` | Counts: total, valid, expired, expiringSoon, manual |
+| GET | `/epc/records` | List with search, status, renewalStatus, page filters |
+| POST | `/epc/records` | Save a record from search result |
+| POST | `/epc/records/manual` | Add manual EPC entry |
+| GET | `/epc/records/:id` | Get single record |
+| PATCH | `/epc/records/:id` | Update record |
+| DELETE | `/epc/records/:id` | Delete record |
+
+### EPC env vars (all optional — defaults to mock mode)
+Add to `apps/api/.env`:
+```env
+USE_MOCK_EPC_PROVIDER=false                    # set false to use real API (default: true = mock)
+EPC_API_BASE_URL=https://epc.opendatacommunities.org/api/v1/domestic/search
+EPC_API_KEY=your-key                           # if API-key auth
+EPC_API_USERNAME=your-username                 # or Basic auth
+EPC_API_PASSWORD=your-password
+```
+
+**Mock mode**: Works with no keys. Test postcode: `HA1 1AA` (returns 5 realistic records).
+
+### EPC file locations
+```
+apps/api/src/modules/epc/
+  lib/
+    epc-types.ts          ← all types, EPC_RATINGS, RenewalStatus
+    epc-utils.ts          ← date helpers, getEpcStatus, isRenewalStatus
+    epc-mapper.ts         ← raw API → Prisma mapper, normalizePostcode
+    epc-provider.ts       ← MockEpcProvider, OpenDataEpcProvider, createEpcProvider()
+    epc-validation.ts     ← Zod schemas: search, manual, certificate
+  epc.service.ts          ← all business logic (search, save, list, etc.)
+  epc.routes.ts           ← Express routes
+
+apps/web/src/
+  app/(dashboard)/epc/
+    page.tsx              ← /epc search dashboard
+    records/page.tsx      ← /epc/records saved records list
+  hooks/useEpc.ts         ← 7 React Query hooks
+
+packages/database/prisma/
+  schema.prisma           ← EpcRecord + EpcSearchLog models
+  migrations/20260525201108_feat_epc_records/migration.sql
+```
+
+### React Query hooks (useEpc.ts)
+- `useEpcStats()` — total/valid/expired/expiringSoon/manual counts
+- `useEpcRecords(params)` — paginated list with filters
+- `useEpcRecord(id)` — single record
+- `useSearchEpc()` — mutation: POST /epc/search
+- `useSaveEpcRecord()` — mutation: POST /epc/records
+- `useCreateManualEpc()` — mutation: POST /epc/records/manual
+- `useDeleteEpcRecord()` — mutation: DELETE /epc/records/:id

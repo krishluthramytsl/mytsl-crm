@@ -2,6 +2,55 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* ─── Driver.js tour overrides ───────────────────────────────────────────── */
+.driver-popover.bdcrm-tour-popover {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+  color: hsl(var(--foreground));
+  max-width: 320px;
+}
+.driver-popover.bdcrm-tour-popover .driver-popover-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: hsl(var(--foreground));
+  margin-bottom: 6px;
+}
+.driver-popover.bdcrm-tour-popover .driver-popover-description {
+  font-size: 0.8rem;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+}
+.driver-popover.bdcrm-tour-popover .driver-popover-progress-text {
+  font-size: 0.7rem;
+  color: hsl(var(--muted-foreground));
+}
+.driver-popover.bdcrm-tour-popover .driver-popover-next-btn,
+.driver-popover.bdcrm-tour-popover .driver-popover-done-btn {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border: none;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.driver-popover.bdcrm-tour-popover .driver-popover-prev-btn {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.driver-popover.bdcrm-tour-popover .driver-popover-close-btn {
+  color: hsl(var(--muted-foreground));
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

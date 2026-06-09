@@ -1,5 +1,7 @@
 import { DealStage as PrismaDealStage } from '@bd-crm/database';
 import { prisma } from '@bd-crm/database';
+import { notifyDealWon, notifyStageChange } from '../integrations/slack.service';
+import { invalidateDashboardCache } from '../dashboard/dashboard.service';
 
 const userSelect = { id: true, name: true, email: true };
 
@@ -51,9 +53,20 @@ export async function updateDeal(id: string, tenantId: string, data: Partial<{ t
 }
 
 export async function moveDealStage(id: string, tenantId: string, stage: string) {
-  const existing = await prisma.deal.findFirst({ where: { id, tenantId } });
+  const existing = await prisma.deal.findFirst({
+    where: { id, tenantId },
+    include: { lead: { select: { firstName: true, lastName: true } } },
+  });
   if (!existing) return null;
-  return prisma.deal.update({ where: { id }, data: { stage: stage as PrismaDealStage } });
+  const updated = await prisma.deal.update({ where: { id }, data: { stage: stage as PrismaDealStage } });
+  const leadName = `${existing.lead.firstName} ${existing.lead.lastName}`;
+  if (stage === 'closed_won') {
+    notifyDealWon(tenantId, existing.title, Number(existing.value), existing.currency, leadName).catch(() => {});
+  } else {
+    notifyStageChange(tenantId, existing.title, stage, leadName).catch(() => {});
+  }
+  invalidateDashboardCache(tenantId).catch(() => {});
+  return updated;
 }
 
 export async function deleteDeal(id: string, tenantId: string) {
