@@ -42,3 +42,5 @@ apps/api/uploads/
 
 # Claude Code internal config
 .claude/
+
+.vercel
