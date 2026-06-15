@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Users, Kanban, CheckSquare, BarChart2, Settings,
   Zap, Mail, Search, FileText, Receipt, PenLine, Home,
-  ChevronDown, Database, ListChecks, UserCog, Building2, UserCircle2, Shield, Sparkles,
+  ChevronDown, Database, ListChecks, UserCog, Building2, UserCircle2, Shield, Sparkles, Users2,
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -25,6 +25,7 @@ const navItems = [
   { href: '/signatures', label: 'Signatures', icon: PenLine },
   { href: '/automation', label: 'Automation', icon: Zap },
   { href: '/analytics', label: 'Analytics', icon: BarChart2 },
+  { href: '/team', label: 'Team', icon: Users2 },
 ];
 
 const epcSubItems = [
