@@ -168,7 +168,7 @@ interface QuoteDialogProps { open: boolean; onClose: () => void; editQuote?: Quo
 function QuoteDialog({ open, onClose, editQuote }: QuoteDialogProps) {
   const isEdit = !!editQuote;
   const { data: leadsData } = useLeads({ limit: 100 });
-  const leads = leadsData?.leads ?? [];
+  const leads = leadsData?.data ?? [];
   const createQuote = useCreateQuote();
   const updateQuote = useUpdateQuote();
 

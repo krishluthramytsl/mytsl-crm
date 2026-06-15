@@ -61,10 +61,10 @@ export default function PipelinePage() {
           <Button variant="outline" onClick={() => exportDealsPDF(deals)} disabled={deals.length === 0}>
             <Download className="h-4 w-4 mr-2" /> PDF
           </Button>
+          <Button id="tour-add-deal" onClick={() => setShowCreate(true)}>
+            <Plus className="h-4 w-4 mr-2" /> Add Deal
+          </Button>
         </div>
-        <Button id="tour-add-deal" onClick={() => setShowCreate(true)}>
-          <Plus className="h-4 w-4 mr-2" /> Add Deal
-        </Button>
       </div>
 
       {/* Board */}
