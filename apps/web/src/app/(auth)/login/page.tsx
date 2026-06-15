@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
 
 export default function LoginPage() {
@@ -86,13 +85,6 @@ export default function LoginPage() {
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
-
-        <p className="text-center text-sm text-muted-foreground">
-          New to BD CRM?{' '}
-          <Link href="/register" className="text-primary hover:underline font-medium">
-            Create account
-          </Link>
-        </p>
       </div>
     </div>
   );

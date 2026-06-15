@@ -75,9 +75,41 @@ export async function getLeadById(id: string, tenantId: string) {
   });
 }
 
+async function syncCompanyFromLead(tenantId: string, lead: { company?: string | null; industry?: string | null; website?: string | null; location?: string | null }) {
+  if (!lead.company) return;
+  const existing = await prisma.company.findFirst({ where: { tenantId, name: { equals: lead.company, mode: 'insensitive' } } });
+  if (existing) {
+    const fill: Record<string, unknown> = {};
+    if (!existing.industry && lead.industry) fill['industry'] = lead.industry;
+    if (!existing.website && lead.website) fill['website'] = lead.website;
+    if (!existing.location && lead.location) fill['location'] = lead.location;
+    if (Object.keys(fill).length > 0) await prisma.company.update({ where: { id: existing.id }, data: fill });
+    return;
+  }
+  await prisma.company.create({
+    data: { tenantId, name: lead.company, industry: lead.industry ?? null, website: lead.website ?? null, location: lead.location ?? null },
+  });
+}
+
+async function syncPrimaryContactFromLead(tenantId: string, leadId: string, lead: { firstName: string; lastName: string; email?: string | null; phone?: string | null; title?: string | null }) {
+  const existing = await prisma.contact.findFirst({ where: { leadId, isPrimary: true } });
+  if (existing) {
+    await prisma.contact.update({
+      where: { id: existing.id },
+      data: { firstName: lead.firstName, lastName: lead.lastName, email: lead.email ?? null, phone: lead.phone ?? null, title: lead.title ?? null },
+    });
+    return;
+  }
+  await prisma.contact.create({
+    data: { tenantId, leadId, firstName: lead.firstName, lastName: lead.lastName, email: lead.email ?? null, phone: lead.phone ?? null, title: lead.title ?? null, isPrimary: true },
+  });
+}
+
 export async function createLead(data: CreateLeadRequest, tenantId: string) {
   if (!data.email && !data.phone) throw new Error('At least one of email or phone is required');
   const lead = await prisma.lead.create({ data: { ...data, tenantId, tags: data.tags ?? [] } });
+  await syncPrimaryContactFromLead(tenantId, lead.id, lead);
+  await syncCompanyFromLead(tenantId, lead);
   triggerWorkflows(tenantId, 'lead.created', lead.id).catch(() => {});
   invalidateDashboardCache(tenantId).catch(() => {});
   return lead;
@@ -86,7 +118,10 @@ export async function createLead(data: CreateLeadRequest, tenantId: string) {
 export async function updateLead(id: string, tenantId: string, data: UpdateLeadRequest) {
   const existing = await prisma.lead.findFirst({ where: { id, tenantId, isDeleted: false } });
   if (!existing) return null;
-  return prisma.lead.update({ where: { id }, data });
+  const updated = await prisma.lead.update({ where: { id }, data });
+  await syncPrimaryContactFromLead(tenantId, id, updated);
+  await syncCompanyFromLead(tenantId, updated);
+  return updated;
 }
 
 export async function softDeleteLead(id: string, tenantId: string) {

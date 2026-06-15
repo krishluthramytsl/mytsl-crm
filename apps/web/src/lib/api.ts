@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getSession } from 'next-auth/react';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000';
 
@@ -24,7 +25,18 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error.response?.status === 401) {
+    const original = error.config;
+    if (error.response?.status === 401 && original && !original._retry) {
+      original._retry = true;
+      // Token sync (providers.tsx) can lag a window-focus refetch by a tick —
+      // re-check the session before treating this as a real logout.
+      const session = await getSession();
+      const token = (session as any)?.accessToken;
+      if (token) {
+        _token = token;
+        original.headers.Authorization = `Bearer ${token}`;
+        return api(original);
+      }
       window.location.href = '/login';
     }
     return Promise.reject(error);

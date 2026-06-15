@@ -24,7 +24,7 @@ const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
 
 function CreateDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: leadsData } = useLeads({ limit: 100 });
-  const leads = leadsData?.leads ?? [];
+  const leads = leadsData?.data ?? [];
   const create = useCreateSignature();
   const [form, setForm] = useState({ leadId: '', title: '', signerName: '', signerEmail: '' });
   const [error, setError] = useState('');
