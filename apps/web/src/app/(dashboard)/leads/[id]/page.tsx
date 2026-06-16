@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AttachmentsTab } from '@/components/attachments/AttachmentsTab';
 import { LeadStatusBadge } from '@/components/leads/LeadStatusBadge';
+import { LeadStatus } from '@bd-crm/shared';
 import { LeadScore } from '@/components/leads/LeadScore';
 import { LeadForm } from '@/components/leads/LeadForm';
 import { useLead, useUpdateLead } from '@/hooks/useLeads';
@@ -394,7 +395,22 @@ export default function LeadProfilePage() {
               </p>
             )}
             <div className="flex items-center gap-2 mt-2 flex-wrap">
-              <LeadStatusBadge status={lead.status as any} />
+              <DropdownMenu>
+                <DropdownMenuTrigger className="cursor-pointer">
+                  <LeadStatusBadge status={lead.status as any} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {Object.values(LeadStatus).map((s) => (
+                    <DropdownMenuItem
+                      key={s}
+                      onClick={() => updateLead.mutateAsync({ status: s as any })}
+                      className="capitalize"
+                    >
+                      {s}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
               <LeadScore score={lead.score} showLabel size="sm" />
               <span className="text-xs text-muted-foreground capitalize">{lead.source.replace('_', ' ')}</span>
             </div>
