@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useQuotes, useQuoteStats, useCreateQuote, useUpdateQuote, useDeleteQuote, useSendQuote, useUpdateQuoteStatus, useCreatePaymentLink, Quote, QuoteItem } from '@/hooks/useQuotes';
 import { useLeads } from '@/hooks/useLeads';
 import { useProducts } from '@/hooks/useProducts';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, formatCurrency as fmtCurrency } from '@/lib/utils';
 import { Plus, Trash2, Printer, Send, MoreHorizontal, FileText, CheckCircle, XCircle, Eye, Clock, Link2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
@@ -27,10 +27,6 @@ const STATUS_CONFIG: Record<string, { label: string; className: string; icon: Re
 };
 
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'];
-
-function fmtCurrency(value: number, currency: string) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
-}
 
 function StatusBadge({ status }: { status: string }) {
   const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG['draft']!;
@@ -151,7 +147,7 @@ function LineItemEditor({ items, onChange }: { items: QuoteItem[]; onChange: (it
                 {p.description && <p className="text-xs text-muted-foreground truncate">{p.description}</p>}
               </div>
               <p className="text-sm font-semibold text-foreground flex-shrink-0">
-                {new Intl.NumberFormat('en-IN', { style: 'currency', currency: p.currency, maximumFractionDigits: 0 }).format(Number(p.price))}
+                {fmtCurrency(Number(p.price), p.currency)}
               </p>
             </button>
           ))}
@@ -298,7 +294,7 @@ export default function QuotesPage() {
           { label: 'Total quotes', value: stats?.total ?? 0 },
           { label: 'Sent', value: stats?.sent ?? 0 },
           { label: 'Accepted', value: stats?.accepted ?? 0 },
-          { label: 'Accepted value', value: stats ? fmtCurrency(stats.acceptedValue, 'INR') : '—' },
+          { label: 'Accepted value', value: stats ? fmtCurrency(stats.acceptedValue) : '—' },
         ].map(({ label, value }) => (
           <div key={label} className="rounded-xl border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground">{label}</p>
