@@ -95,6 +95,20 @@ export function useDeleteLead() {
   });
 }
 
+export function useBulkLeads() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { action: 'status' | 'assign' | 'tag' | 'delete'; ids: string[]; status?: string; assignedTo?: string; tag?: string }) => {
+      const { data } = await api.post('/leads/bulk', body);
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['leads'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
 export function useLeadStats() {
   return useQuery({
     queryKey: ['leads', 'stats'],

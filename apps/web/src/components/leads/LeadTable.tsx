@@ -17,13 +17,33 @@ import type { Lead } from '@bd-crm/shared';
 interface LeadTableProps {
   leads: Lead[];
   isLoading: boolean;
+  selectedIds?: Set<string>;
+  onSelectionChange?: (ids: Set<string>) => void;
 }
 
-export function LeadTable({ leads, isLoading }: LeadTableProps) {
+export function LeadTable({ leads, isLoading, selectedIds, onSelectionChange }: LeadTableProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const deleteLead = useDeleteLead();
   const [editLead, setEditLead] = useState<Lead | null>(null);
+
+  const selectable = !!onSelectionChange;
+  const allSelected = selectable && leads.length > 0 && leads.every((l) => selectedIds?.has(l.id));
+  const someSelected = selectable && !allSelected && leads.some((l) => selectedIds?.has(l.id));
+
+  const toggleAll = useCallback(() => {
+    if (!onSelectionChange) return;
+    if (allSelected) onSelectionChange(new Set());
+    else onSelectionChange(new Set(leads.map((l) => l.id)));
+  }, [allSelected, leads, onSelectionChange]);
+
+  const toggleOne = useCallback((id: string) => {
+    if (!onSelectionChange || !selectedIds) return;
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onSelectionChange(next);
+  }, [onSelectionChange, selectedIds]);
 
   const handleMouseEnter = useCallback((lead: Lead) => {
     router.prefetch(`/leads/${lead.id}`);
@@ -59,6 +79,17 @@ export function LeadTable({ leads, isLoading }: LeadTableProps) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
+              {selectable && (
+                <TableHead className="w-10">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    ref={(el) => { if (el) el.indeterminate = someSelected; }}
+                    onChange={toggleAll}
+                    className="h-4 w-4 rounded border-border cursor-pointer accent-primary"
+                  />
+                </TableHead>
+              )}
               <TableHead>Name</TableHead>
               <TableHead>Company</TableHead>
               <TableHead>Status</TableHead>
@@ -70,71 +101,84 @@ export function LeadTable({ leads, isLoading }: LeadTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {leads.map((lead) => (
-              <TableRow
-                key={lead.id}
-                className="cursor-pointer"
-                onMouseEnter={() => handleMouseEnter(lead)}
-                onClick={() => router.push(`/leads/${lead.id}`)}
-              >
-                <TableCell>
-                  <div>
-                    <p className="font-medium text-foreground">
-                      {lead.firstName} {lead.lastName}
-                    </p>
-                    {lead.email && (
-                      <p className="text-xs text-muted-foreground">{lead.email}</p>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <p className="text-sm">{lead.company ?? '—'}</p>
-                  {lead.title && <p className="text-xs text-muted-foreground">{lead.title}</p>}
-                </TableCell>
-                <TableCell>
-                  <LeadStatusBadge status={lead.status as any} />
-                </TableCell>
-                <TableCell>
-                  <LeadScore score={lead.score} size="sm" />
-                </TableCell>
-                <TableCell>
-                  <span className="text-sm text-muted-foreground capitalize">
-                    {lead.source.replace('_', ' ')}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <span className="text-sm text-muted-foreground">
-                    {(lead as any).assignedUser?.name ?? '—'}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <span className="text-sm text-muted-foreground">
-                    {formatRelativeTime(lead.createdAt)}
-                  </span>
-                </TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-accent transition-colors">
-                      <MoreHorizontal className="h-4 w-4" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => router.push(`/leads/${lead.id}`)}>
-                        <ExternalLink className="h-4 w-4 mr-2" /> View profile
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setEditLead(lead)}>
-                        <Pencil className="h-4 w-4 mr-2" /> Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => deleteLead.mutate(lead.id)}
-                      >
-                        <Trash2 className="h-4 w-4 mr-2" /> Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
+            {leads.map((lead) => {
+              const isSelected = selectedIds?.has(lead.id) ?? false;
+              return (
+                <TableRow
+                  key={lead.id}
+                  className={`cursor-pointer ${isSelected ? 'bg-primary/5' : ''}`}
+                  onMouseEnter={() => handleMouseEnter(lead)}
+                  onClick={() => router.push(`/leads/${lead.id}`)}
+                >
+                  {selectable && (
+                    <TableCell onClick={(e) => { e.stopPropagation(); toggleOne(lead.id); }}>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleOne(lead.id)}
+                        className="h-4 w-4 rounded border-border cursor-pointer accent-primary"
+                      />
+                    </TableCell>
+                  )}
+                  <TableCell>
+                    <div>
+                      <p className="font-medium text-foreground">
+                        {lead.firstName} {lead.lastName}
+                      </p>
+                      {lead.email && (
+                        <p className="text-xs text-muted-foreground">{lead.email}</p>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <p className="text-sm">{lead.company ?? '—'}</p>
+                    {lead.title && <p className="text-xs text-muted-foreground">{lead.title}</p>}
+                  </TableCell>
+                  <TableCell>
+                    <LeadStatusBadge status={lead.status as any} />
+                  </TableCell>
+                  <TableCell>
+                    <LeadScore score={lead.score} size="sm" />
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm text-muted-foreground capitalize">
+                      {lead.source.replace('_', ' ')}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm text-muted-foreground">
+                      {(lead as any).assignedUser?.name ?? '—'}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm text-muted-foreground">
+                      {formatRelativeTime(lead.createdAt)}
+                    </span>
+                  </TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-accent transition-colors">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => router.push(`/leads/${lead.id}`)}>
+                          <ExternalLink className="h-4 w-4 mr-2" /> View profile
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setEditLead(lead)}>
+                          <Pencil className="h-4 w-4 mr-2" /> Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={() => deleteLead.mutate(lead.id)}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" /> Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>

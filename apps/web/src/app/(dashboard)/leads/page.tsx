@@ -1,17 +1,18 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { LeadTable } from '@/components/leads/LeadTable';
 import { LeadForm } from '@/components/leads/LeadForm';
-import { useLeads } from '@/hooks/useLeads';
+import { useLeads, useBulkLeads } from '@/hooks/useLeads';
 import { LeadStatus, LeadSource } from '@bd-crm/shared';
-import { Plus, Search, X, Upload, Download } from 'lucide-react';
+import { Plus, Search, X, Upload, Download, Trash2 } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useRouter } from 'next/navigation';
 import { exportLeads, exportLeadsPDF } from '@/lib/export';
+import { toast } from 'sonner';
 
 export default function LeadsPage() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function LeadsPage() {
   const [status, setStatus] = useState('');
   const [source, setSource] = useState('');
   const [page, setPage] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const debouncedSearch = useDebounce(search, 300);
 
@@ -31,9 +33,16 @@ export default function LeadsPage() {
     source: source || undefined,
   });
 
+  const bulkLeads = useBulkLeads();
+
   const leads = data?.data ?? [];
   const total = data?.total ?? 0;
   const totalPages = data?.totalPages ?? 1;
+
+  // Clear selection when page/filters change
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [page, debouncedSearch, status, source]);
 
   const clearFilters = useCallback(() => {
     setSearch('');
@@ -43,6 +52,27 @@ export default function LeadsPage() {
   }, []);
 
   const hasFilters = search || status || source;
+
+  async function handleBulkStatus(newStatus: string) {
+    try {
+      const { count } = await bulkLeads.mutateAsync({ action: 'status', ids: [...selectedIds], status: newStatus });
+      toast.success(`Updated ${count} lead(s) to "${newStatus}"`);
+      setSelectedIds(new Set());
+    } catch {
+      toast.error('Bulk update failed');
+    }
+  }
+
+  async function handleBulkDelete() {
+    if (!window.confirm(`Delete ${selectedIds.size} lead(s)? This cannot be undone.`)) return;
+    try {
+      const { count } = await bulkLeads.mutateAsync({ action: 'delete', ids: [...selectedIds] });
+      toast.success(`Deleted ${count} lead(s)`);
+      setSelectedIds(new Set());
+    } catch {
+      toast.error('Bulk delete failed');
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -113,9 +143,50 @@ export default function LeadsPage() {
         )}
       </div>
 
+      {/* Bulk action bar */}
+      {selectedIds.size > 0 && (
+        <div className="flex items-center gap-3 px-4 py-2.5 bg-primary/5 border border-primary/20 rounded-lg">
+          <span className="text-sm font-medium text-foreground">{selectedIds.size} selected</span>
+          <div className="h-4 w-px bg-border" />
+          <Select onValueChange={handleBulkStatus} disabled={bulkLeads.isPending}>
+            <SelectTrigger className="h-8 w-44 text-xs">
+              <SelectValue placeholder="Set status…" />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.values(LeadStatus).map((s) => (
+                <SelectItem key={s} value={s} className="capitalize text-xs">{s}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={bulkLeads.isPending}
+            onClick={handleBulkDelete}
+            className="h-8 text-xs"
+          >
+            <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+            Delete
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setSelectedIds(new Set())}
+            className="h-8 text-xs ml-auto"
+          >
+            <X className="h-3.5 w-3.5 mr-1" /> Clear selection
+          </Button>
+        </div>
+      )}
+
       {/* Table */}
       <div id="tour-leads-table">
-        <LeadTable leads={leads} isLoading={isLoading} />
+        <LeadTable
+          leads={leads}
+          isLoading={isLoading}
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+        />
       </div>
 
       {/* Pagination */}
