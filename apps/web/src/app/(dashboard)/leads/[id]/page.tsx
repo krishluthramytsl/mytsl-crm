@@ -21,7 +21,7 @@ import { useProfile, useTeamMembers } from '@/hooks/useSettings';
 import { useCreateTask, useCompleteTask } from '@/hooks/useTasks';
 import { useQuotes, useCreateQuote, useSendQuote, useDeleteQuote, useUpdateQuoteStatus, Quote, QuoteItem } from '@/hooks/useQuotes';
 import { useSignatures, useCreateSignature, useSendSignature, useDeleteSignature } from '@/hooks/useSignatures';
-import { formatDate, formatRelativeTime, cn } from '@/lib/utils';
+import { formatDate, formatRelativeTime, formatCurrency, cn } from '@/lib/utils';
 import api from '@/lib/api';
 import {
   ArrowLeft, Pencil, Mail, Phone, Globe, Linkedin, MapPin, Building2,
@@ -77,9 +77,6 @@ const ACTIVITY_COLOR: Record<string, string> = {
   sms:     'bg-pink-50 text-pink-600',
 };
 
-function fmtCurrency(value: number, currency: string) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
-}
 
 // ── Proposal Dialog ────────────────────────────────────────────────────────────
 
@@ -758,7 +755,7 @@ export default function LeadProfilePage() {
                           <p className="text-xs text-muted-foreground">#{q.id.slice(-6).toUpperCase()} · {formatDate(q.createdAt)}</p>
                         </div>
                         <Badge variant="outline" className={cn('text-xs', cfg.className)}>{cfg.label}</Badge>
-                        <span className="text-sm font-semibold">{fmtCurrency(Number(q.total), q.currency)}</span>
+                        <span className="text-sm font-semibold">{formatCurrency(Number(q.total), q.currency)}</span>
                         <DropdownMenu>
                           {/* eslint-disable-next-line @typescript-eslint/ban-ts-comment */}
                           {/* @ts-ignore — Radix asChild + React 19 type incompatibility */}
