@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LeadStatusBadge } from '@/components/leads/LeadStatusBadge';
 import { LeadScore } from '@/components/leads/LeadScore';
-import { formatDate, formatRelativeTime, cn } from '@/lib/utils';
+import { formatDate, formatRelativeTime, formatCurrency, cn } from '@/lib/utils';
 import {
   ArrowLeft, Mail, Phone, Building2, Star, ExternalLink, Pencil,
   Activity, PhoneCall, MessageSquare, StickyNote, Calendar, TrendingUp,
@@ -202,7 +202,7 @@ export default function ContactDetailPage() {
                       <p className="text-sm font-medium">{d.title}</p>
                       <p className="text-xs text-muted-foreground capitalize">{d.stage.replace('_',' ')} · {formatDate(d.updatedAt)}</p>
                     </div>
-                    <p className="text-sm font-semibold">{d.currency} {Number(d.value).toLocaleString()}</p>
+                    <p className="text-sm font-semibold">{formatCurrency(Number(d.value), d.currency ?? 'INR')}</p>
                     <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                   </div>
                 ))}
