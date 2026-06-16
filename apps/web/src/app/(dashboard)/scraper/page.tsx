@@ -6,9 +6,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { MapPin, Globe, Mail, Loader2, CheckCircle2, AlertCircle, Search, Store } from 'lucide-react';
+import { MapPin, Globe, Mail, Loader2, CheckCircle2, AlertCircle, Search, Store, UserPlus } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { useCreateLead } from '@/hooks/useLeads';
+import { useRouter } from 'next/navigation';
 
 type JobStatus = 'idle' | 'running' | 'completed' | 'failed';
 
@@ -21,6 +23,8 @@ interface Job {
 }
 
 export default function ScraperPage() {
+  const router = useRouter();
+  const createLead = useCreateLead();
   // Google Maps
   const [mapsKeyword, setMapsKeyword] = useState('');
   const [mapsCity, setMapsCity] = useState('');
@@ -347,7 +351,7 @@ export default function ScraperPage() {
             </Button>
 
             {efResult && !efResult.error && (
-              <div className="rounded-lg border border-border p-4 space-y-2">
+              <div className="rounded-lg border border-border p-4 space-y-3">
                 {efResult.email ? (
                   <>
                     <div className="flex items-center gap-2">
@@ -358,6 +362,24 @@ export default function ScraperPage() {
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">Confidence: {Math.round(efResult.confidence * 100)}%</p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={createLead.isPending}
+                      onClick={async () => {
+                        const lead = await createLead.mutateAsync({
+                          firstName: efFirst,
+                          lastName: efLast,
+                          email: efResult.email,
+                          company: efDomain.replace(/^www\./, ''),
+                          source: 'website',
+                        });
+                        router.push(`/leads/${lead.id}`);
+                      }}
+                    >
+                      <UserPlus className="h-3.5 w-3.5 mr-1.5" />
+                      {createLead.isPending ? 'Creating...' : 'Create lead from this email'}
+                    </Button>
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">No email found for this person.</p>

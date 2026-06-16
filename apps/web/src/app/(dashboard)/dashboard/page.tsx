@@ -29,6 +29,7 @@ export default function DashboardPage() {
       icon: Users,
       color: 'text-blue-600',
       bg: 'bg-blue-50',
+      href: '/leads',
     },
     {
       label: 'Pipeline Value',
@@ -37,6 +38,7 @@ export default function DashboardPage() {
       icon: TrendingUp,
       color: 'text-green-600',
       bg: 'bg-green-50',
+      href: '/pipeline',
     },
     {
       label: 'Tasks Due Today',
@@ -54,6 +56,7 @@ export default function DashboardPage() {
       icon: UserPlus,
       color: 'text-purple-600',
       bg: 'bg-purple-50',
+      href: '/leads',
     },
   ];
 

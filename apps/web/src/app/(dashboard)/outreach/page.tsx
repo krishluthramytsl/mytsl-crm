@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -36,15 +36,14 @@ function TemplateDialog({
   const [preview, setPreview] = useState(false);
   const [error,   setError]   = useState('');
 
-  // reset when dialog opens with new template
-  useState(() => {
+  useEffect(() => {
     setName(template?.name ?? '');
     setSubject(template?.subject ?? '');
     setBody(template?.body ?? '');
     setTags(template?.tags ?? []);
     setPreview(false);
     setError('');
-  });
+  }, [template?.id]);
 
   function addTag(v: string) {
     const t = v.trim().toLowerCase();

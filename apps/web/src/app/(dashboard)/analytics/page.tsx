@@ -1,7 +1,7 @@
 // @ts-nocheck — recharts 2.x has React 19 type incompatibility; suppressed here
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -288,12 +288,17 @@ function CoachDialog({ userId, name, onClose }: { userId: string; name: string; 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useState(() => {
+  useEffect(() => {
     api.get(`/ai/coach/${userId}`)
       .then(({ data }) => setReport(data))
-      .catch((err) => setError(err.response?.data?.error ?? 'Failed'))
+      .catch((err) => {
+        const raw = err.response?.data?.error ?? '';
+        setError(raw.includes('GEMINI_API_KEY')
+          ? 'AI coaching requires a GEMINI_API_KEY on the server.'
+          : (raw || 'Failed to generate report'));
+      })
       .finally(() => setLoading(false));
-  });
+  }, [userId]);
 
   return (
     <Dialog open onOpenChange={onClose}>
