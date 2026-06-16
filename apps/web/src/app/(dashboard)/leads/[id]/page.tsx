@@ -27,7 +27,7 @@ import {
   Plus, CheckCircle2, Circle, FileText, Loader2, Receipt, PenLine, Send,
   Copy, MoreHorizontal, Trash2, CheckCircle, XCircle, Sparkles, Phone as PhoneIcon,
   MessageSquare, Calendar, StickyNote, Eye, MousePointerClick, Clock, Printer,
-  TrendingUp, Users, Zap, ChevronDown,
+  TrendingUp, Users, Zap, ChevronDown, PhoneCall,
 } from 'lucide-react';
 
 const PRIORITY_BADGE: Record<string, string> = {
@@ -159,6 +159,12 @@ export default function LeadProfilePage() {
   const [enrichResult,     setEnrichResult]      = useState<any>(null);
   const [enrichError,      setEnrichError]       = useState('');
   const [visited,          setVisited]           = useState(() => new Set(['activities']));
+  const [showWhatsApp,    setShowWhatsApp]      = useState(false);
+  const [waMessage,       setWaMessage]         = useState('');
+  const [waSending,       setWaSending]         = useState(false);
+  const [waError,         setWaError]           = useState('');
+  const [calling,         setCalling]           = useState(false);
+  const [callMsg,         setCallMsg]           = useState('');
 
   // Forms
   const [taskForm,     setTaskForm]     = useState({ title: '', dueDate: '', priority: 'medium' });
@@ -215,6 +221,33 @@ export default function LeadProfilePage() {
     } finally {
       setEnriching(false);
     }
+  }
+
+  async function handleSendWhatsApp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!waMessage.trim()) return;
+    setWaSending(true); setWaError('');
+    try {
+      await api.post('/whatsapp/send', { leadId: id, message: waMessage.trim() });
+      queryClient.invalidateQueries({ queryKey: ['leads', id] });
+      setShowWhatsApp(false);
+      setWaMessage('');
+    } catch (err: any) {
+      const raw = err.response?.data?.error ?? '';
+      setWaError(raw.includes('TWILIO') ? 'WhatsApp requires Twilio credentials on the server.' : (raw || 'Failed to send message'));
+    } finally { setWaSending(false); }
+  }
+
+  async function handleStartCall() {
+    setCalling(true); setCallMsg('');
+    try {
+      await api.post('/voice/calls', { leadId: id });
+      setCallMsg('AI call initiated — check activity log for updates.');
+      queryClient.invalidateQueries({ queryKey: ['leads', id] });
+    } catch (err: any) {
+      const raw = err.response?.data?.error ?? '';
+      setCallMsg(raw.includes('VAPI') ? 'AI calling requires a VAPI_API_KEY on the server.' : (raw || 'Failed to start call'));
+    } finally { setCalling(false); }
   }
 
   async function handleLogActivity(e: React.FormEvent) {
@@ -283,8 +316,30 @@ export default function LeadProfilePage() {
         <Button variant="ghost" size="sm" onClick={() => router.push('/leads')}>
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to leads
         </Button>
-        <div className="flex items-center gap-2">
-          {proposalError && <p className="text-xs text-destructive max-w-xs truncate">{proposalError}</p>}
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {(proposalError || callMsg) && (
+            <p className="text-xs text-destructive max-w-xs truncate">{proposalError || callMsg}</p>
+          )}
+          {lead.phone && (
+            <Button
+              variant="outline" size="sm"
+              onClick={() => setShowWhatsApp(true)}
+              title="Send WhatsApp message via Twilio"
+            >
+              <MessageSquare className="h-4 w-4 mr-2" /> WhatsApp
+            </Button>
+          )}
+          {lead.phone && (
+            <Button
+              variant="outline" size="sm"
+              onClick={handleStartCall}
+              disabled={calling}
+              title="Start an AI outbound call via Vapi"
+            >
+              {calling ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <PhoneCall className="h-4 w-4 mr-2" />}
+              {calling ? 'Calling...' : 'AI Call'}
+            </Button>
+          )}
           <Button
             variant="outline" size="sm"
             onClick={handleEnrich}
@@ -727,6 +782,37 @@ export default function LeadProfilePage() {
           <AttachmentsTab leadId={id} />
         </TabsContent>
       </Tabs>
+
+      {/* ── WhatsApp dialog ── */}
+      <Dialog open={showWhatsApp} onOpenChange={(o) => !o && setShowWhatsApp(false)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageSquare className="h-4 w-4 text-green-600" />
+              Send WhatsApp — {lead?.phone}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSendWhatsApp} className="space-y-4 pt-1">
+            <div className="space-y-1.5">
+              <Label>Message</Label>
+              <Textarea
+                value={waMessage}
+                onChange={(e) => setWaMessage(e.target.value)}
+                placeholder="Hi {{name}}, just following up..."
+                rows={4}
+                required
+              />
+            </div>
+            {waError && <p className="text-xs text-destructive">{waError}</p>}
+            <div className="flex justify-end gap-3">
+              <Button type="button" variant="outline" onClick={() => setShowWhatsApp(false)}>Cancel</Button>
+              <Button type="submit" disabled={waSending || !waMessage.trim()}>
+                {waSending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Sending...</> : <><Send className="h-4 w-4 mr-2" />Send</>}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Proposal dialog ── */}
       {proposalData && <ProposalDialog data={proposalData} onClose={() => setProposalData(null)} />}
