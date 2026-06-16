@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { formatDate, formatRelativeTime, cn } from '@/lib/utils';
+import { formatDate, formatRelativeTime, formatCurrency as fmtCurrency, cn } from '@/lib/utils';
 import {
   ArrowLeft, Send, Trash2, CheckCircle, XCircle, Building2,
   Receipt, User, ChevronRight, Printer, Pencil, Plus, Link2,
@@ -22,10 +22,6 @@ const STATUS_CFG: Record<string, { label: string; className: string }> = {
   declined: { label: 'Declined', className: 'bg-red-50 text-red-600 border-red-200' },
   signed:   { label: 'Signed',   className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
 };
-
-function fmtCurrency(value: number, currency: string) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
-}
 
 export default function QuoteDetailPage() {
   const { id } = useParams<{ id: string }>();
