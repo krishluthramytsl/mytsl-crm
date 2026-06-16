@@ -117,7 +117,7 @@ export default function DealDetailPage() {
                 {stageInfo?.label ?? deal.stage}
               </Badge>
               <span className="text-xl font-bold text-foreground">
-                {new Intl.NumberFormat('en-IN', { style: 'currency', currency: deal.currency ?? 'INR', maximumFractionDigits: 0 }).format(Number(deal.value ?? 0))}
+                {formatCurrency(Number(deal.value ?? 0), deal.currency ?? 'INR')}
               </span>
               {deal.probability > 0 && !isClosed && (
                 <span className="text-sm text-muted-foreground">{deal.probability}% probability</span>

@@ -975,7 +975,7 @@ export default function LeadProfilePage() {
                 <Input id="nq-tax" type="number" min="0" max="100" value={newQuoteTax} onChange={e => setNewQuoteTax(e.target.value)} />
               </div>
               <div className="pt-6 text-right text-sm font-semibold">
-                Total: {new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(newQuoteItems.reduce((s,i)=>s+i.qty*i.rate,0)*(1+Number(newQuoteTax)/100))}
+                Total: {formatCurrency(newQuoteItems.reduce((s,i)=>s+i.qty*i.rate,0)*(1+Number(newQuoteTax)/100))}
               </div>
             </div>
             <div className="flex justify-end gap-3 pt-1">
