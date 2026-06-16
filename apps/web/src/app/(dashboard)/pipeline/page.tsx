@@ -19,7 +19,7 @@ export default function PipelinePage() {
   const createDeal = useCreateDeal();
 
   const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ leadId: '', title: '', value: '', stage: 'discovery', probability: '0' });
+  const [form, setForm] = useState({ leadId: '', title: '', value: '', currency: 'INR', stage: 'discovery', probability: '0' });
 
   const totalValue = deals
     .filter((d: any) => !['closed_lost'].includes(d.stage))
@@ -36,11 +36,12 @@ export default function PipelinePage() {
         leadId: form.leadId,
         title: form.title,
         value: parseFloat(form.value) || 0,
+        currency: form.currency,
         stage: form.stage,
         probability: parseInt(form.probability) || 0,
       });
       setShowCreate(false);
-      setForm({ leadId: '', title: '', value: '', stage: 'discovery', probability: '0' });
+      setForm({ leadId: '', title: '', value: '', currency: 'INR', stage: 'discovery', probability: '0' });
     } catch {}
   }
 
@@ -113,9 +114,9 @@ export default function PipelinePage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="value">Value (USD)</Label>
+                <Label htmlFor="value">Value</Label>
                 <Input
                   id="value"
                   type="number"
@@ -124,6 +125,17 @@ export default function PipelinePage() {
                   onChange={(e) => setForm((p) => ({ ...p, value: e.target.value }))}
                   placeholder="0"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Currency</Label>
+                <Select value={form.currency} onValueChange={(v) => setForm((p) => ({ ...p, currency: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'].map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="probability">Probability %</Label>
