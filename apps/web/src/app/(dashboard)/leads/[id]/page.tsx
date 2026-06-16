@@ -16,7 +16,7 @@ import { AttachmentsTab } from '@/components/attachments/AttachmentsTab';
 import { LeadStatusBadge } from '@/components/leads/LeadStatusBadge';
 import { LeadScore } from '@/components/leads/LeadScore';
 import { LeadForm } from '@/components/leads/LeadForm';
-import { useLead } from '@/hooks/useLeads';
+import { useLead, useUpdateLead } from '@/hooks/useLeads';
 import { useCreateTask, useCompleteTask } from '@/hooks/useTasks';
 import { useQuotes, useCreateQuote, useSendQuote, useDeleteQuote, useUpdateQuoteStatus, Quote, QuoteItem } from '@/hooks/useQuotes';
 import { useSignatures, useCreateSignature, useSendSignature, useDeleteSignature } from '@/hooks/useSignatures';
@@ -159,6 +159,7 @@ export default function LeadProfilePage() {
   const [enrichResult,     setEnrichResult]      = useState<any>(null);
   const [enrichError,      setEnrichError]       = useState('');
   const [visited,          setVisited]           = useState(() => new Set(['activities']));
+  const [tagInput,        setTagInput]          = useState('');
   const [showWhatsApp,    setShowWhatsApp]      = useState(false);
   const [waMessage,       setWaMessage]         = useState('');
   const [waSending,       setWaSending]         = useState(false);
@@ -175,6 +176,20 @@ export default function LeadProfilePage() {
   const [newQuoteTax,   setNewQuoteTax]   = useState('0');
 
   // Hooks
+  const updateLead   = useUpdateLead(id);
+
+  async function handleAddTag(tag: string) {
+    const t = tag.trim().toLowerCase();
+    if (!t || (lead?.tags ?? []).includes(t)) return;
+    await updateLead.mutateAsync({ tags: [...(lead?.tags ?? []), t] });
+    queryClient.invalidateQueries({ queryKey: ['leads', id] });
+  }
+
+  async function handleRemoveTag(tag: string) {
+    await updateLead.mutateAsync({ tags: (lead?.tags ?? []).filter((x: string) => x !== tag) });
+    queryClient.invalidateQueries({ queryKey: ['leads', id] });
+  }
+
   const createTask   = useCreateTask();
   const completeTask = useCompleteTask();
   const { data: quotes = [] }     = useQuotes(id);
@@ -439,14 +454,31 @@ export default function LeadProfilePage() {
           </div>
         )}
 
-        <div className="flex items-center gap-4 pt-4 border-t border-border text-xs text-muted-foreground">
-          <span>Added {formatDate(lead.createdAt)}</span>
-          <span>Updated {formatRelativeTime(lead.updatedAt)}</span>
-          {lead.tags?.length > 0 && (
-            <div className="flex gap-1 flex-wrap">
-              {lead.tags.map((t: string) => <Badge key={t} variant="outline" className="text-xs">{t}</Badge>)}
-            </div>
-          )}
+        <div className="pt-4 border-t border-border space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(lead.tags ?? []).map((t: string) => (
+              <span key={t} className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-foreground">
+                {t}
+                <button
+                  onClick={() => handleRemoveTag(t)}
+                  className="text-muted-foreground hover:text-destructive transition-colors ml-0.5"
+                >×</button>
+              </span>
+            ))}
+            <input
+              value={tagInput}
+              onChange={(e) => setTagInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') { e.preventDefault(); handleAddTag(tagInput); setTagInput(''); }
+              }}
+              placeholder="Add tag…"
+              className="text-xs bg-transparent border-none outline-none text-muted-foreground placeholder:text-muted-foreground/50 w-20 min-w-0"
+            />
+          </div>
+          <div className="flex gap-3 text-xs text-muted-foreground">
+            <span>Added {formatDate(lead.createdAt)}</span>
+            <span>Updated {formatRelativeTime(lead.updatedAt)}</span>
+          </div>
         </div>
       </div>
 

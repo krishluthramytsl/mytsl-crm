@@ -7,8 +7,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { LeadTable } from '@/components/leads/LeadTable';
 import { LeadForm } from '@/components/leads/LeadForm';
 import { useLeads, useBulkLeads } from '@/hooks/useLeads';
+import api from '@/lib/api';
 import { LeadStatus, LeadSource } from '@bd-crm/shared';
-import { Plus, Search, X, Upload, Download, Trash2 } from 'lucide-react';
+import { Plus, Search, X, Upload, Download, Trash2, Tag } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useRouter } from 'next/navigation';
 import { exportLeads, exportLeadsPDF } from '@/lib/export';
@@ -22,6 +24,12 @@ export default function LeadsPage() {
   const [source, setSource] = useState('');
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [tag, setTag] = useState('');
+
+  const { data: tagList = [] } = useQuery<{ name: string }[]>({
+    queryKey: ['tags'],
+    queryFn: async () => { const { data } = await api.get('/tags'); return data; },
+  });
 
   const debouncedSearch = useDebounce(search, 300);
 
@@ -31,6 +39,7 @@ export default function LeadsPage() {
     search: debouncedSearch || undefined,
     status: status || undefined,
     source: source || undefined,
+    tags: tag || undefined,
   });
 
   const bulkLeads = useBulkLeads();
@@ -42,16 +51,17 @@ export default function LeadsPage() {
   // Clear selection when page/filters change
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [page, debouncedSearch, status, source]);
+  }, [page, debouncedSearch, status, source, tag]);
 
   const clearFilters = useCallback(() => {
     setSearch('');
     setStatus('');
     setSource('');
+    setTag('');
     setPage(1);
   }, []);
 
-  const hasFilters = search || status || source;
+  const hasFilters = search || status || source || tag;
 
   async function handleBulkStatus(newStatus: string) {
     try {
@@ -60,6 +70,16 @@ export default function LeadsPage() {
       setSelectedIds(new Set());
     } catch {
       toast.error('Bulk update failed');
+    }
+  }
+
+  async function handleBulkTag(tagName: string) {
+    try {
+      const { count } = await bulkLeads.mutateAsync({ action: 'tag', ids: [...selectedIds], tag: tagName });
+      toast.success(`Tagged ${count} lead(s) with "${tagName}"`);
+      setSelectedIds(new Set());
+    } catch {
+      toast.error('Bulk tag failed');
     }
   }
 
@@ -136,6 +156,21 @@ export default function LeadsPage() {
           </SelectContent>
         </Select>
 
+        {tagList.length > 0 && (
+          <Select value={tag} onValueChange={(v) => { setTag(v === 'all' ? '' : v); setPage(1); }}>
+            <SelectTrigger className="w-36">
+              <Tag className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+              <SelectValue placeholder="Tag" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All tags</SelectItem>
+              {tagList.map((t) => (
+                <SelectItem key={t.name} value={t.name}>{t.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters}>
             <X className="h-4 w-4 mr-1" /> Clear
@@ -158,6 +193,19 @@ export default function LeadsPage() {
               ))}
             </SelectContent>
           </Select>
+          {tagList.length > 0 && (
+            <Select onValueChange={handleBulkTag} disabled={bulkLeads.isPending}>
+              <SelectTrigger className="h-8 w-36 text-xs">
+                <Tag className="h-3.5 w-3.5 mr-1 text-muted-foreground" />
+                <SelectValue placeholder="Add tag…" />
+              </SelectTrigger>
+              <SelectContent>
+                {tagList.map((t) => (
+                  <SelectItem key={t.name} value={t.name} className="text-xs">{t.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Button
             size="sm"
             variant="destructive"
