@@ -236,12 +236,16 @@ function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void })
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    if (form.password.length < 8 || !/[A-Z]/.test(form.password) || !/[0-9]/.test(form.password)) {
+      setError('Password must be at least 8 characters with 1 uppercase letter and 1 number');
+      return;
+    }
     try {
       await inviteUser.mutateAsync(form);
       setCreated({ name: form.name, email: form.email, password: form.password });
       setForm({ name: '', email: '', password: '', role: 'sales_rep' });
     } catch (err: any) {
-      setError(err.response?.data?.error ?? 'Failed to invite user');
+      setError(err.response?.data?.error ?? 'Failed to invite user — check the API server is running');
     }
   }
 

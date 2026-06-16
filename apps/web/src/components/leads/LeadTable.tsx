@@ -138,7 +138,7 @@ export function LeadTable({ leads, isLoading, selectedIds, onSelectionChange }: 
                     <LeadStatusBadge status={lead.status as any} />
                   </TableCell>
                   <TableCell>
-                    <LeadScore score={lead.score} size="sm" />
+                    <LeadScore score={lead.score} size="sm" showLabel />
                   </TableCell>
                   <TableCell>
                     <span className="text-sm text-muted-foreground capitalize">

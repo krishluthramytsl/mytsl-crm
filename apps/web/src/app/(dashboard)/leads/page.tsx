@@ -25,6 +25,7 @@ export default function LeadsPage() {
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [tag, setTag] = useState('');
+  const [scoreTier, setScoreTier] = useState<'hot' | 'warm' | 'cold' | ''>('');
 
   const { data: tagList = [] } = useQuery<{ name: string }[]>({
     queryKey: ['tags'],
@@ -33,6 +34,8 @@ export default function LeadsPage() {
 
   const debouncedSearch = useDebounce(search, 300);
 
+  const scoreBounds = scoreTier === 'hot' ? { scoreMin: 70 } : scoreTier === 'warm' ? { scoreMin: 40, scoreMax: 69 } : scoreTier === 'cold' ? { scoreMax: 39 } : {};
+
   const { data, isLoading } = useLeads({
     page,
     limit: 25,
@@ -40,6 +43,7 @@ export default function LeadsPage() {
     status: status || undefined,
     source: source || undefined,
     tags: tag || undefined,
+    ...scoreBounds,
   });
 
   const bulkLeads = useBulkLeads();
@@ -58,10 +62,11 @@ export default function LeadsPage() {
     setStatus('');
     setSource('');
     setTag('');
+    setScoreTier('');
     setPage(1);
   }, []);
 
-  const hasFilters = search || status || source || tag;
+  const hasFilters = search || status || source || tag || scoreTier;
 
   async function handleBulkStatus(newStatus: string) {
     try {
@@ -170,6 +175,23 @@ export default function LeadsPage() {
             </SelectContent>
           </Select>
         )}
+
+        {/* Score tier chips */}
+        <div className="flex items-center gap-1.5">
+          {([
+            { key: 'hot',  label: 'Hot',  cls: scoreTier === 'hot'  ? 'bg-green-600 text-white border-green-600'  : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' },
+            { key: 'warm', label: 'Warm', cls: scoreTier === 'warm' ? 'bg-yellow-500 text-white border-yellow-500' : 'bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100' },
+            { key: 'cold', label: 'Cold', cls: scoreTier === 'cold' ? 'bg-red-600 text-white border-red-600'   : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100' },
+          ] as const).map(({ key, label, cls }) => (
+            <button
+              key={key}
+              onClick={() => { setScoreTier(scoreTier === key ? '' : key); setPage(1); }}
+              className={`inline-flex items-center px-2.5 py-1 rounded-full border text-xs font-medium transition-colors ${cls}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters}>

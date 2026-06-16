@@ -4,7 +4,7 @@
 
 ---
 
-## CURRENT PROJECT STATE (as of June 8, 2026 — END OF DAY)
+## CURRENT PROJECT STATE (as of June 16, 2026 — END OF DAY)
 
 ### ✅ PHASE 1 — COMPLETE (11/11)
 ### ✅ PHASE 2 — COMPLETE (10/10)
@@ -15,6 +15,23 @@
 ### ✅ EPC TOOL — PHASE 1 COMPLETE (staff sidebar integration)
 ### ✅ EPC TOOL — PHASE 1B COMPLETE (3-step search workflow + user access system)
 ### ✅ INNER SCREENS — ALL MODULE DETAIL PAGES BUILT (June 2, 2026)
+
+---
+
+### CHANGES MADE June 10–16, 2026
+- Password visibility toggle on login/register pages
+- Cross-module data linking + schema drift fixes + login fixes
+- Team module (`/team`): RBAC guard (admin/manager only), workload stats, per-member monthly goal editor, delete member, last-seen time per member
+- Tenant brand primary color applied as live CSS variable across app
+- Stage-colored deal cards on Kanban board + better AI error messages
+- Currency selector in Create Deal dialog (was hardcoded USD, now defaults INR)
+- Bulk actions on leads table (select all, bulk delete/tag) + pipeline list view improvements
+- WhatsApp & AI call buttons on lead detail page
+- Inline tag editor on lead detail + tag filter on leads list
+- Lead assignment from detail page (admin/manager only)
+- All currency displays unified to INR (₹) via `formatCurrency` with `en-IN` locale
+- Clickable status badge on lead detail for quick status changes
+- **BUG OPEN**: Invite team member fails with "Failed to invite user" — under investigation
 
 ---
 
