@@ -189,7 +189,10 @@ export default function LeadProfilePage() {
       const { data } = await api.post(`/ai/leads/${id}/proposal`);
       setProposalData(data);
     } catch (err: any) {
-      setProposalError(err.response?.data?.error ?? 'Failed to generate proposal — check GEMINI_API_KEY');
+      const raw = err.response?.data?.error ?? '';
+      setProposalError(raw.includes('GEMINI_API_KEY')
+        ? 'AI proposals require a GEMINI_API_KEY on the server.'
+        : (raw || 'Failed to generate proposal'));
     } finally {
       setGeneratingProposal(false);
     }
@@ -205,7 +208,10 @@ export default function LeadProfilePage() {
       setEnrichResult(data.enrichment);
       queryClient.invalidateQueries({ queryKey: ['leads', id] });
     } catch (err: any) {
-      setEnrichError(err.response?.data?.error ?? 'Enrichment failed');
+      const raw = err.response?.data?.error ?? '';
+      setEnrichError(raw.includes('GEMINI_API_KEY')
+        ? 'AI enrichment requires a GEMINI_API_KEY on the server. Add it to your environment variables to enable this feature.'
+        : (raw || 'Enrichment failed'));
     } finally {
       setEnriching(false);
     }
@@ -279,9 +285,14 @@ export default function LeadProfilePage() {
         </Button>
         <div className="flex items-center gap-2">
           {proposalError && <p className="text-xs text-destructive max-w-xs truncate">{proposalError}</p>}
-          <Button variant="outline" size="sm" onClick={handleEnrich} disabled={enriching || !lead.company}>
+          <Button
+            variant="outline" size="sm"
+            onClick={handleEnrich}
+            disabled={enriching || !lead.company}
+            title={!lead.company ? 'Add a company name to enable AI enrichment' : 'Enrich with company data using Gemini AI'}
+          >
             {enriching ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
-            Enrich
+            {enriching ? 'Enriching...' : 'Enrich'}
           </Button>
           <Button variant="outline" size="sm" onClick={handleGenerateProposal} disabled={generatingProposal}>
             {generatingProposal ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <FileText className="h-4 w-4 mr-2" />}

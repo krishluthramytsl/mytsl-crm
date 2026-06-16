@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { MoreHorizontal, Trash2, GripVertical, Sparkles, Loader2, Check, X, ExternalLink } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, cn } from '@/lib/utils';
 import { useDeleteDeal } from '@/hooks/useDeals';
 import api from '@/lib/api';
 
@@ -24,6 +24,14 @@ export function DealCard({ deal }: DealCardProps) {
   const [analyzing, setAnalyzing] = useState(false);
 
   const isClosed = deal.stage === 'closed_won' || deal.stage === 'closed_lost';
+
+  const STAGE_BORDER: Record<string, string> = {
+    discovery:   'border-l-blue-400',
+    proposal:    'border-l-yellow-400',
+    negotiation: 'border-l-purple-400',
+    closed_won:  'border-l-green-400',
+    closed_lost: 'border-l-red-400',
+  };
 
   async function runAnalysis() {
     setShowAnalysis(true);
@@ -51,7 +59,7 @@ export function DealCard({ deal }: DealCardProps) {
     <div
       ref={setNodeRef}
       style={style}
-      className="bg-card border border-border rounded-lg p-3 space-y-2.5 cursor-default select-none shadow-sm hover:shadow-md transition-shadow"
+      className={cn('bg-card border border-border border-l-4 rounded-lg p-3 space-y-2.5 cursor-default select-none shadow-sm hover:shadow-md transition-shadow', STAGE_BORDER[deal.stage] ?? '')}
     >
       {/* Top row — drag handle + menu */}
       <div className="flex items-center justify-between">
@@ -134,7 +142,14 @@ export function DealCard({ deal }: DealCardProps) {
               <Loader2 className="h-4 w-4 animate-spin" /> Analysing deal history...
             </div>
           ) : analysis?.error ? (
-            <p className="text-sm text-destructive py-4">Analysis failed — check GEMINI_API_KEY</p>
+            <div className="py-4 space-y-3">
+              <p className="text-sm text-muted-foreground">
+                AI analysis is unavailable. This feature requires a <code className="bg-muted px-1 rounded text-xs">GEMINI_API_KEY</code> environment variable on the server.
+              </p>
+              <Button size="sm" variant="outline" onClick={() => { setAnalysis(null); runAnalysis(); }}>
+                Try again
+              </Button>
+            </div>
           ) : analysis ? (
             <div className="space-y-4 pt-1">
               <div className="space-y-2">
