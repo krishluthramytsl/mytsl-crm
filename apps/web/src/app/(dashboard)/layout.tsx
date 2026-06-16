@@ -1,9 +1,11 @@
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
+import { BrandTheme } from '@/components/layout/BrandTheme';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen bg-background overflow-hidden">
+      <BrandTheme />
       <Sidebar />
       <div className="flex flex-col flex-1 overflow-hidden">
         <Header />
