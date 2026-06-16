@@ -188,7 +188,7 @@ export default function PipelinePage() {
                       </TableCell>
                       <TableCell>
                         <span className="text-sm font-semibold text-foreground">
-                          {formatCurrency(Number(deal.value), deal.currency ?? 'USD')}
+                          {formatCurrency(Number(deal.value), deal.currency ?? 'INR')}
                         </span>
                       </TableCell>
                       <TableCell>

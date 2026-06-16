@@ -114,7 +114,7 @@ export function DealCard({ deal }: DealCardProps) {
       {/* Value + probability */}
       <div className="flex items-center justify-between pt-0.5">
         <span className="text-sm font-semibold text-foreground">
-          {formatCurrency(Number(deal.value), deal.currency ?? 'USD')}
+          {formatCurrency(Number(deal.value), deal.currency ?? 'INR')}
         </span>
         {deal.probability > 0 && (
           <span className="text-xs text-muted-foreground">{deal.probability}%</span>
