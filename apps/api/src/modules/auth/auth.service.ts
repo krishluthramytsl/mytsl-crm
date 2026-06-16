@@ -146,6 +146,13 @@ export async function toggleUserActive(userId: string, tenantId: string, isActiv
   });
 }
 
+export async function deleteUser(userId: string, tenantId: string) {
+  const user = await prisma.user.findFirst({ where: { id: userId, tenantId } });
+  if (!user) return false;
+  await prisma.user.delete({ where: { id: userId } });
+  return true;
+}
+
 export async function getTenant(tenantId: string) {
   return prisma.tenant.findUnique({
     where: { id: tenantId },

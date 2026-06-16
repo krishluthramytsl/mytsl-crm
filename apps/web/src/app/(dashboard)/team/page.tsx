@@ -9,12 +9,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   useProfile,
-  useTeamMembers, useInviteUser, useUpdateUserRole, useToggleUserActive,
+  useTeamMembers, useInviteUser, useUpdateUserRole, useToggleUserActive, useDeleteUser,
 } from '@/hooks/useSettings';
 import { useTeamPerformance } from '@/hooks/useAnalytics';
 import { useGoalsWithActuals, useUpsertGoal, type GoalType } from '@/hooks/useGoals';
 import { cn, formatCurrency } from '@/lib/utils';
-import { Plus, Target, ShieldAlert } from 'lucide-react';
+import { Plus, Target, ShieldAlert, Trash2, Copy, Check } from 'lucide-react';
 
 const ROLE_BADGE: Record<string, string> = {
   admin:     'bg-purple-50 text-purple-700 border-purple-200',
@@ -37,9 +37,11 @@ export default function TeamPage() {
   const { data: perf = [] } = useTeamPerformance();
   const updateRole   = useUpdateUserRole();
   const toggleActive = useToggleUserActive();
+  const deleteUser   = useDeleteUser();
 
-  const [showInvite, setShowInvite] = useState(false);
-  const [goalsFor, setGoalsFor] = useState<{ id: string; name: string } | null>(null);
+  const [showInvite,     setShowInvite]     = useState(false);
+  const [goalsFor,       setGoalsFor]       = useState<{ id: string; name: string } | null>(null);
+  const [deleteConfirm,  setDeleteConfirm]  = useState<{ id: string; name: string } | null>(null);
 
   if (profile && !['admin', 'manager'].includes(profile.role)) {
     return (
@@ -93,6 +95,7 @@ export default function TeamPage() {
           <div className="divide-y divide-border">
             {members.map((member) => {
               const stats = perfMap[member.id];
+              const isSelf = member.id === profile?.id;
               return (
                 <div key={member.id} className={cn('flex items-center gap-4 px-6 py-4 flex-wrap', !member.isActive && 'opacity-50')}>
                   <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary flex-shrink-0">
@@ -101,12 +104,12 @@ export default function TeamPage() {
                   <div className="min-w-[160px]">
                     <p className="text-sm font-medium text-foreground">
                       {member.name}
-                      {member.id === profile?.id && <span className="ml-1.5 text-xs text-muted-foreground">(you)</span>}
+                      {isSelf && <span className="ml-1.5 text-xs text-muted-foreground">(you)</span>}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">{member.email}</p>
                   </div>
 
-                  {isAdmin && member.id !== profile?.id ? (
+                  {isAdmin && !isSelf ? (
                     <Select value={member.role} onValueChange={(role) => role && updateRole.mutate({ id: member.id, role })}>
                       <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -139,19 +142,30 @@ export default function TeamPage() {
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0">
+                  <div className="flex items-center gap-1 flex-shrink-0">
                     <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setGoalsFor({ id: member.id, name: member.name })}>
                       <Target className="h-3.5 w-3.5 mr-1" />Goals
                     </Button>
-                    {isAdmin && member.id !== profile?.id && (
-                      <Button
-                        variant="ghost" size="sm"
-                        className={cn('text-xs h-8', member.isActive ? 'text-muted-foreground hover:text-destructive' : 'text-green-600 hover:text-green-700')}
-                        onClick={() => toggleActive.mutate({ id: member.id, isActive: !member.isActive })}
-                        disabled={toggleActive.isPending}
-                      >
-                        {member.isActive ? 'Deactivate' : 'Reactivate'}
-                      </Button>
+                    {isAdmin && !isSelf && (
+                      <>
+                        <Button
+                          variant="ghost" size="sm"
+                          className={cn('text-xs h-8', member.isActive ? 'text-muted-foreground hover:text-destructive' : 'text-green-600 hover:text-green-700')}
+                          onClick={() => toggleActive.mutate({ id: member.id, isActive: !member.isActive })}
+                          disabled={toggleActive.isPending}
+                        >
+                          {member.isActive ? 'Deactivate' : 'Reactivate'}
+                        </Button>
+                        <Button
+                          variant="ghost" size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                          onClick={() => setDeleteConfirm({ id: member.id, name: member.name })}
+                          disabled={deleteUser.isPending}
+                          title="Delete member"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -163,6 +177,36 @@ export default function TeamPage() {
 
       <InviteDialog open={showInvite} onClose={() => setShowInvite(false)} />
       <GoalsDialog member={goalsFor} onClose={() => setGoalsFor(null)} />
+
+      {/* Delete confirmation dialog */}
+      <Dialog open={!!deleteConfirm} onOpenChange={(o) => !o && setDeleteConfirm(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle>Delete team member?</DialogTitle></DialogHeader>
+          <div className="space-y-3 pt-1">
+            <p className="text-sm text-muted-foreground">
+              This will permanently delete <span className="font-medium text-foreground">{deleteConfirm?.name}</span> and remove their access.
+              Their assigned leads and deals will be unassigned but preserved.
+            </p>
+            <p className="text-xs text-destructive/80 bg-destructive/5 rounded-lg px-3 py-2">
+              This action cannot be undone. To temporarily block access, use Deactivate instead.
+            </p>
+          </div>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="outline" onClick={() => setDeleteConfirm(null)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              disabled={deleteUser.isPending}
+              onClick={async () => {
+                if (!deleteConfirm) return;
+                await deleteUser.mutateAsync(deleteConfirm.id);
+                setDeleteConfirm(null);
+              }}
+            >
+              {deleteUser.isPending ? 'Deleting...' : 'Delete member'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -171,57 +215,102 @@ export default function TeamPage() {
 
 function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const inviteUser = useInviteUser();
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'sales_rep' });
-  const [error, setError] = useState('');
+  const [form, setForm]         = useState({ name: '', email: '', password: '', role: 'sales_rep' });
+  const [error, setError]       = useState('');
+  const [created, setCreated]   = useState<{ name: string; email: string; password: string } | null>(null);
+  const [copied, setCopied]     = useState(false);
+
+  function handleClose() {
+    setForm({ name: '', email: '', password: '', role: 'sales_rep' });
+    setError('');
+    setCreated(null);
+    setCopied(false);
+    onClose();
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     try {
       await inviteUser.mutateAsync(form);
-      onClose();
+      setCreated({ name: form.name, email: form.email, password: form.password });
       setForm({ name: '', email: '', password: '', role: 'sales_rep' });
     } catch (err: any) {
       setError(err.response?.data?.error ?? 'Failed to invite user');
     }
   }
 
+  function copyCredentials() {
+    if (!created) return;
+    navigator.clipboard.writeText(`Login credentials for ${created.name}\nEmail: ${created.email}\nPassword: ${created.password}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Invite team member</DialogTitle></DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="inv-name">Full name *</Label>
-            <Input id="inv-name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="Jane Smith" required />
+        <DialogHeader>
+          <DialogTitle>{created ? 'Account created' : 'Invite team member'}</DialogTitle>
+        </DialogHeader>
+
+        {created ? (
+          <div className="space-y-4 pt-2">
+            <p className="text-sm text-muted-foreground">
+              Share these credentials securely with <span className="font-medium text-foreground">{created.name}</span>.
+            </p>
+            <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-2 font-mono text-sm">
+              <div className="flex justify-between items-center">
+                <span className="text-muted-foreground text-xs uppercase tracking-wider">Email</span>
+                <span className="text-foreground">{created.email}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-muted-foreground text-xs uppercase tracking-wider">Password</span>
+                <span className="text-foreground">{created.password}</span>
+              </div>
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={copyCredentials}>
+                {copied ? <Check className="h-4 w-4 mr-2 text-green-600" /> : <Copy className="h-4 w-4 mr-2" />}
+                {copied ? 'Copied!' : 'Copy credentials'}
+              </Button>
+              <Button onClick={handleClose}>Done</Button>
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="inv-email">Email *</Label>
-            <Input id="inv-email" type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} placeholder="jane@company.com" required />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="inv-pw">Temporary password *</Label>
-            <Input id="inv-pw" type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} placeholder="Min 8 chars, 1 uppercase, 1 number" required />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Role</Label>
-            <Select value={form.role} onValueChange={(v) => v && setForm((p) => ({ ...p, role: v }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="admin">Admin</SelectItem>
-                <SelectItem value="manager">Manager</SelectItem>
-                <SelectItem value="sales_rep">Sales Rep</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <div className="flex justify-end gap-3 pt-1">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={inviteUser.isPending || !form.name || !form.email || !form.password}>
-              {inviteUser.isPending ? 'Inviting...' : 'Create account'}
-            </Button>
-          </div>
-        </form>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-name">Full name *</Label>
+              <Input id="inv-name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="Jane Smith" required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-email">Email *</Label>
+              <Input id="inv-email" type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} placeholder="jane@company.com" required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-pw">Temporary password *</Label>
+              <Input id="inv-pw" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} placeholder="Min 8 chars, 1 uppercase, 1 number" required />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Role</Label>
+              <Select value={form.role} onValueChange={(v) => v && setForm((p) => ({ ...p, role: v }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="manager">Manager</SelectItem>
+                  <SelectItem value="sales_rep">Sales Rep</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <div className="flex justify-end gap-3 pt-1">
+              <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
+              <Button type="submit" disabled={inviteUser.isPending || !form.name || !form.email || !form.password}>
+                {inviteUser.isPending ? 'Creating...' : 'Create account'}
+              </Button>
+            </div>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

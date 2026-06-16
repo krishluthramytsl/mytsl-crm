@@ -2,7 +2,7 @@ import { Router } from 'express';
 import {
   login, registerTenant, registerUser, refresh, logout, me,
   updateProfile, changePassword,
-  listTeamMembers, updateUserRole, toggleUserActive,
+  listTeamMembers, updateUserRole, toggleUserActive, deleteUser,
   getTenant, updateTenant, uploadLogo, logoUpload,
 } from './auth.controller';
 import { authenticate } from '../../middleware/auth';
@@ -26,6 +26,7 @@ router.get('/users', authenticate, listTeamMembers);
 router.post('/users', authenticate, registerUser);
 router.put('/users/:id/role', authenticate, updateUserRole);
 router.put('/users/:id/active', authenticate, toggleUserActive);
+router.delete('/users/:id', authenticate, deleteUser);
 
 // Tenant / workspace
 router.get('/tenant', authenticate, getTenant);

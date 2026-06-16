@@ -80,6 +80,14 @@ export function useToggleUserActive() {
   });
 }
 
+export function useDeleteUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => { await api.delete(`/auth/users/${id}`); },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['team'] }),
+  });
+}
+
 // ─── Tenant / Workspace ───────────────────────────────────────────────────────
 
 export function useTenant() {

@@ -171,6 +171,14 @@ export async function updateUserRole(req: Request, res: Response): Promise<void>
   res.json(user);
 }
 
+export async function deleteUser(req: Request, res: Response): Promise<void> {
+  if (req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: 'Admin only' }); return; }
+  if (req.params['id'] === req.user!.userId) { res.status(400).json({ error: 'Cannot delete yourself' }); return; }
+  const ok = await authService.deleteUser(req.params['id']!, req.user!.tenantId);
+  if (!ok) { res.status(404).json({ error: 'User not found' }); return; }
+  res.json({ success: true });
+}
+
 export async function toggleUserActive(req: Request, res: Response): Promise<void> {
   if (req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: 'Admin only' }); return; }
   if (req.params['id'] === req.user!.userId) { res.status(400).json({ error: 'Cannot deactivate yourself' }); return; }
