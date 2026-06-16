@@ -95,8 +95,8 @@ export default function CompanyDetailPage() {
             { label: 'Leads',          value: stats.leadCount ?? 0,      color: 'text-primary' },
             { label: 'Contacts',       value: stats.contactCount ?? 0,   color: 'text-blue-600' },
             { label: 'Active Deals',   value: stats.activeDeals ?? 0,    color: 'text-amber-600' },
-            { label: 'Pipeline Value', value: formatCurrency(stats.pipelineValue ?? 0, 'INR'), color: 'text-purple-600' },
-            { label: 'Won Revenue',    value: formatCurrency(stats.wonRevenue ?? 0, 'INR'),    color: 'text-green-600' },
+            { label: 'Pipeline Value', value: formatCurrency(stats.pipelineValue ?? 0), color: 'text-purple-600' },
+            { label: 'Won Revenue',    value: formatCurrency(stats.wonRevenue ?? 0),    color: 'text-green-600' },
           ].map(s => (
             <div key={s.label} className="text-center p-3 rounded-lg bg-muted/30">
               <p className={cn('text-lg font-bold', s.color)}>{s.value}</p>
@@ -166,7 +166,7 @@ export default function CompanyDetailPage() {
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
               <p className="text-sm font-semibold">Deals</p>
               {activeDeals.length > 0 && (
-                <span className="text-xs text-muted-foreground">{activeDeals.length} active · {formatCurrency(activeDeals.reduce((s: number, d: any) => s + Number(d.value), 0), 'INR')} pipeline</span>
+                <span className="text-xs text-muted-foreground">{activeDeals.length} active · {formatCurrency(activeDeals.reduce((s: number, d: any) => s + Number(d.value), 0))} pipeline</span>
               )}
             </div>
             {deals.length === 0 ? <p className="text-center text-sm text-muted-foreground py-10">No deals</p> : (

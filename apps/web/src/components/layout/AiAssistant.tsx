@@ -193,7 +193,7 @@ export function AiAssistant() {
                   <div className="grid grid-cols-3 gap-3">
                     {[
                       { label: 'Total Leads', value: result.results[0].totalLeads, icon: Users },
-                      { label: 'Pipeline Value', value: formatCurrency(result.results[0].pipelineValue, 'INR'), icon: TrendingUp },
+                      { label: 'Pipeline Value', value: formatCurrency(result.results[0].pipelineValue), icon: TrendingUp },
                       { label: 'Overdue Tasks', value: result.results[0].overdueTasks, icon: CheckSquare },
                     ].map(({ label, value, icon: Icon }) => (
                       <div key={label} className="rounded-lg border border-border bg-muted/30 p-3 text-center">
