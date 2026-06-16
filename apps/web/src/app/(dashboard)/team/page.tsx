@@ -13,7 +13,7 @@ import {
 } from '@/hooks/useSettings';
 import { useTeamPerformance } from '@/hooks/useAnalytics';
 import { useGoalsWithActuals, useUpsertGoal, type GoalType } from '@/hooks/useGoals';
-import { cn, formatCurrency } from '@/lib/utils';
+import { cn, formatCurrency, formatRelativeTime } from '@/lib/utils';
 import { Plus, Target, ShieldAlert, Trash2, Copy, Check } from 'lucide-react';
 
 const ROLE_BADGE: Record<string, string> = {
@@ -107,6 +107,11 @@ export default function TeamPage() {
                       {isSelf && <span className="ml-1.5 text-xs text-muted-foreground">(you)</span>}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">{member.email}</p>
+                    {member.lastLoginAt && (
+                      <p className="text-[10px] text-muted-foreground/70">
+                        Last seen {formatRelativeTime(member.lastLoginAt)}
+                      </p>
+                    )}
                   </div>
 
                   {isAdmin && !isSelf ? (

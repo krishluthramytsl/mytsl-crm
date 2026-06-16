@@ -282,7 +282,10 @@ function AiWriterTab() {
       const out = await writeEmail.mutateAsync({ leadId, tone, goal });
       setResult(out);
     } catch (err: any) {
-      setError(err.response?.data?.error ?? 'Generation failed — make sure GEMINI_API_KEY is set');
+      const raw = err.response?.data?.error ?? '';
+      setError(raw.includes('GEMINI_API_KEY')
+        ? 'AI writing requires a GEMINI_API_KEY on the server.'
+        : (raw || 'Generation failed'));
     }
   }
 
