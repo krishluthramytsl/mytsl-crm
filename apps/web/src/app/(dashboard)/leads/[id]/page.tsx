@@ -17,6 +17,7 @@ import { LeadStatusBadge } from '@/components/leads/LeadStatusBadge';
 import { LeadScore } from '@/components/leads/LeadScore';
 import { LeadForm } from '@/components/leads/LeadForm';
 import { useLead, useUpdateLead } from '@/hooks/useLeads';
+import { useProfile, useTeamMembers } from '@/hooks/useSettings';
 import { useCreateTask, useCompleteTask } from '@/hooks/useTasks';
 import { useQuotes, useCreateQuote, useSendQuote, useDeleteQuote, useUpdateQuoteStatus, Quote, QuoteItem } from '@/hooks/useQuotes';
 import { useSignatures, useCreateSignature, useSendSignature, useDeleteSignature } from '@/hooks/useSignatures';
@@ -177,6 +178,9 @@ export default function LeadProfilePage() {
 
   // Hooks
   const updateLead   = useUpdateLead(id);
+  const { data: me } = useProfile();
+  const { data: teamMembers = [] } = useTeamMembers();
+  const canAssign = me?.role === 'admin' || me?.role === 'manager';
 
   async function handleAddTag(tag: string) {
     const t = tag.trim().toLowerCase();
@@ -187,6 +191,11 @@ export default function LeadProfilePage() {
 
   async function handleRemoveTag(tag: string) {
     await updateLead.mutateAsync({ tags: (lead?.tags ?? []).filter((x: string) => x !== tag) });
+    queryClient.invalidateQueries({ queryKey: ['leads', id] });
+  }
+
+  async function handleAssign(userId: string) {
+    await api.put(`/leads/${id}/assign`, { assignedTo: userId });
     queryClient.invalidateQueries({ queryKey: ['leads', id] });
   }
 
@@ -439,12 +448,28 @@ export default function LeadProfilePage() {
               <span className="truncate">{(lead as any).industry}</span>
             </div>
           )}
-          {(lead as any).assignedUser && (
+          {canAssign ? (
+            <div className="flex items-center gap-2 text-sm">
+              <Users className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+              <DropdownMenu>
+                <DropdownMenuTrigger className="hover:text-primary transition-colors truncate text-left">
+                  {(lead as any).assignedUser ? `Assigned to ${(lead as any).assignedUser.name}` : 'Unassigned'}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {teamMembers.map((m: any) => (
+                    <DropdownMenuItem key={m.id} onClick={() => handleAssign(m.id)}>
+                      {m.name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          ) : (lead as any).assignedUser ? (
             <div className="flex items-center gap-2 text-sm">
               <Users className="h-4 w-4 text-muted-foreground flex-shrink-0" />
               <span className="truncate">Assigned to {(lead as any).assignedUser.name}</span>
             </div>
-          )}
+          ) : null}
         </div>
 
         {lead.notes && (
