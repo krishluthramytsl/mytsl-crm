@@ -41,6 +41,7 @@ export const config = {
     '/quotes/:path*',
     '/signatures/:path*',
     '/epc/:path*',
+    '/properties/:path*',
     '/companies/:path*',
     '/contacts/:path*',
     '/admin/:path*',

@@ -124,6 +124,12 @@ model Tenant {
   products            Product[]
   goals               Goal[]
   voiceCalls          VoiceCall[]
+  properties          Property[]
+  propertyViewings    PropertyViewing[]
+  propertyCompliance  PropertyCompliance[]
+  propertyMaintenance PropertyMaintenance[]
+  propertyComplaints  PropertyComplaint[]
+  tenancies           Tenancy[]
 
   @@map("tenants")
 }
@@ -878,6 +884,335 @@ model Product {
 
   @@index([tenantId])
   @@map("products")
+}
+
+// ─── Property Management ──────────────────────────────────────────────────────
+
+enum PropertyType {
+  flat
+  house
+  bungalow
+  detached
+  semi_detached
+  terraced
+  commercial
+  hmo
+  studio
+  land
+  other
+}
+
+enum PropertyTenure {
+  freehold
+  leasehold
+  commonhold
+  share_of_freehold
+}
+
+enum PropertyStatus {
+  available
+  under_offer
+  sstc
+  let_agreed
+  let
+  sold
+  withdrawn
+  archived
+}
+
+enum ViewingStatus {
+  scheduled
+  confirmed
+  completed
+  cancelled
+  no_show
+}
+
+enum ComplianceType {
+  gas_safety
+  eicr
+  epc
+  hmo_licence
+  fire_safety_risk
+  legionella
+  pat_testing
+  asbestos
+  deposit_protection
+}
+
+enum ComplianceStatus {
+  valid
+  expired
+  expiring_soon
+  not_applicable
+  pending
+  unknown
+}
+
+enum MaintenancePriority {
+  low
+  medium
+  high
+  urgent
+  emergency
+}
+
+enum MaintenanceStatus {
+  reported
+  triaged
+  contractor_assigned
+  in_progress
+  awaiting_parts
+  awaiting_access
+  completed
+  closed
+  cancelled
+}
+
+enum ComplaintStatus {
+  open
+  under_review
+  awaiting_response
+  escalated
+  resolved
+  closed
+}
+
+enum ComplaintPriority {
+  low
+  medium
+  high
+  urgent
+}
+
+model Property {
+  id       String @id @default(cuid())
+  tenantId String
+  ref      String?
+
+  addressLine1   String
+  addressLine2   String?
+  city           String
+  county         String?
+  postcode       String
+
+  propertyType   PropertyType
+  tenure         PropertyTenure?
+  bedrooms       Int?
+  bathrooms      Int?
+  receptionRooms Int?
+  floorAreaSqft  Float?
+  yearBuilt      Int?
+  councilTaxBand String?
+  parkingSpaces  Int?
+  furnishingStatus String?
+
+  status        PropertyStatus @default(available)
+  askingPrice   Decimal?       @db.Decimal(15, 2)
+  rentPcm       Decimal?       @db.Decimal(10, 2)
+  currency      String         @default("GBP")
+
+  description   String?
+  features      String[]       @default([])
+
+  landlordLeadId String?
+  tenantLeadId   String?
+  epcRecordId    String?
+
+  availableFrom  DateTime?
+  listingDate    DateTime?
+  soldDate       DateTime?
+
+  isArchived     Boolean  @default(false)
+  isFeatured     Boolean  @default(false)
+
+  serviceCharge  Decimal? @db.Decimal(10, 2)
+  groundRent     Decimal? @db.Decimal(10, 2)
+
+  photos         Json     @default("[]")
+  notes          String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant       Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  viewings     PropertyViewing[]
+  compliance   PropertyCompliance[]
+  maintenances PropertyMaintenance[]
+  complaints   PropertyComplaint[]
+  tenancies    Tenancy[]
+
+  @@index([tenantId])
+  @@index([postcode])
+  @@index([status])
+  @@index([propertyType])
+  @@index([landlordLeadId])
+  @@map("properties")
+}
+
+model PropertyViewing {
+  id         String        @id @default(cuid())
+  tenantId   String
+  propertyId String
+  leadId     String?
+
+  scheduledAt   DateTime
+  durationMins  Int           @default(30)
+  status        ViewingStatus @default(scheduled)
+  conductedById String?
+
+  notes     String?
+  feedback  String?
+  interested Boolean?
+  rating     Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([propertyId])
+  @@index([leadId])
+  @@index([scheduledAt])
+  @@map("property_viewings")
+}
+
+model PropertyCompliance {
+  id         String           @id @default(cuid())
+  tenantId   String
+  propertyId String
+
+  type            ComplianceType
+  status          ComplianceStatus @default(unknown)
+  certNumber      String?
+  issuedAt        DateTime?
+  expiresAt       DateTime?
+  contractor      String?
+  contractorPhone String?
+  cost            Decimal?         @db.Decimal(10, 2)
+  currency        String           @default("GBP")
+  documentUrl     String?
+  notes           String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, type])
+  @@index([tenantId])
+  @@index([propertyId])
+  @@index([expiresAt])
+  @@index([status])
+  @@map("property_compliance")
+}
+
+model PropertyMaintenance {
+  id         String              @id @default(cuid())
+  tenantId   String
+  propertyId String
+  leadId     String?
+
+  title           String
+  description     String?
+  category        String?
+  priority        MaintenancePriority @default(medium)
+  status          MaintenanceStatus   @default(reported)
+
+  reportedAt      DateTime @default(now())
+  assignedToId    String?
+  contractor      String?
+  contractorPhone String?
+
+  estimatedCost Decimal? @db.Decimal(10, 2)
+  actualCost    Decimal? @db.Decimal(10, 2)
+  currency      String   @default("GBP")
+
+  scheduledDate DateTime?
+  completedAt   DateTime?
+  resolution    String?
+
+  photos Json    @default("[]")
+  notes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([propertyId])
+  @@index([status])
+  @@index([priority])
+  @@map("property_maintenance")
+}
+
+model PropertyComplaint {
+  id         String            @id @default(cuid())
+  tenantId   String
+  propertyId String
+  leadId     String?
+
+  title       String
+  description String?
+  category    String?
+  priority    ComplaintPriority @default(medium)
+  status      ComplaintStatus   @default(open)
+
+  reportedAt           DateTime @default(now())
+  assignedToId         String?
+  targetResolutionDate DateTime?
+  resolvedAt           DateTime?
+  resolution           String?
+  notes                String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([propertyId])
+  @@index([status])
+  @@map("property_complaints")
+}
+
+model Tenancy {
+  id         String @id @default(cuid())
+  tenantId   String
+  propertyId String
+  leadId     String?
+
+  tenancyType   String  @default("AST")
+  startDate     DateTime
+  endDate       DateTime?
+  breakClause   DateTime?
+
+  rentPcm       Decimal  @db.Decimal(10, 2)
+  currency      String   @default("GBP")
+  depositAmount Decimal? @db.Decimal(10, 2)
+  depositScheme String?
+  depositRef    String?
+
+  status String @default("active")
+  notes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([propertyId])
+  @@index([leadId])
+  @@index([status])
+  @@map("tenancies")
 }
 
 // ─── Goal ─────────────────────────────────────────────────────────────────────
