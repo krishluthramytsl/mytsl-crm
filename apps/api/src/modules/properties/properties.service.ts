@@ -1,5 +1,12 @@
 import { prisma } from '@bd-crm/database';
 
+// Strip empty-string values so optional DB fields get null, not ""
+function clean(obj: Record<string, any>) {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, v]) => v !== '' && v !== undefined)
+  );
+}
+
 export async function listProperties(tenantId: string, filters: {
   status?: string; propertyType?: string; search?: string;
   minPrice?: number; maxPrice?: number; bedrooms?: number;
@@ -61,14 +68,14 @@ export async function getProperty(tenantId: string, id: string) {
 
 export async function createProperty(tenantId: string, data: any) {
   return prisma.property.create({
-    data: { tenantId, ...data },
+    data: { tenantId, ...clean(data) },
   });
 }
 
 export async function updateProperty(tenantId: string, id: string, data: any) {
   return prisma.property.updateMany({
     where: { id, tenantId },
-    data,
+    data: clean(data),
   });
 }
 
@@ -105,11 +112,11 @@ export async function listViewings(tenantId: string, propertyId: string) {
 }
 
 export async function createViewing(tenantId: string, propertyId: string, data: any) {
-  return prisma.propertyViewing.create({ data: { tenantId, propertyId, ...data } });
+  return prisma.propertyViewing.create({ data: { tenantId, propertyId, ...clean(data) } });
 }
 
 export async function updateViewing(tenantId: string, id: string, data: any) {
-  return prisma.propertyViewing.updateMany({ where: { id, tenantId }, data });
+  return prisma.propertyViewing.updateMany({ where: { id, tenantId }, data: clean(data) });
 }
 
 export async function deleteViewing(tenantId: string, id: string) {
@@ -126,10 +133,11 @@ export async function listCompliance(tenantId: string, propertyId: string) {
 }
 
 export async function upsertCompliance(tenantId: string, propertyId: string, data: any) {
+  const d = clean(data);
   return prisma.propertyCompliance.upsert({
-    where: { propertyId_type: { propertyId, type: data.type } },
-    update: { ...data, tenantId },
-    create: { tenantId, propertyId, ...data },
+    where: { propertyId_type: { propertyId, type: d.type } },
+    update: { ...d, tenantId },
+    create: { tenantId, propertyId, ...d },
   });
 }
 
@@ -153,11 +161,11 @@ export async function listMaintenance(tenantId: string, filters: { propertyId?: 
 }
 
 export async function createMaintenance(tenantId: string, data: any) {
-  return prisma.propertyMaintenance.create({ data: { tenantId, ...data } });
+  return prisma.propertyMaintenance.create({ data: { tenantId, ...clean(data) } });
 }
 
 export async function updateMaintenance(tenantId: string, id: string, data: any) {
-  return prisma.propertyMaintenance.updateMany({ where: { id, tenantId }, data });
+  return prisma.propertyMaintenance.updateMany({ where: { id, tenantId }, data: clean(data) });
 }
 
 export async function deleteMaintenance(tenantId: string, id: string) {
@@ -180,11 +188,11 @@ export async function listComplaints(tenantId: string, filters: { propertyId?: s
 }
 
 export async function createComplaint(tenantId: string, data: any) {
-  return prisma.propertyComplaint.create({ data: { tenantId, ...data } });
+  return prisma.propertyComplaint.create({ data: { tenantId, ...clean(data) } });
 }
 
 export async function updateComplaint(tenantId: string, id: string, data: any) {
-  return prisma.propertyComplaint.updateMany({ where: { id, tenantId }, data });
+  return prisma.propertyComplaint.updateMany({ where: { id, tenantId }, data: clean(data) });
 }
 
 export async function deleteComplaint(tenantId: string, id: string) {
@@ -201,11 +209,11 @@ export async function listTenancies(tenantId: string, propertyId: string) {
 }
 
 export async function createTenancy(tenantId: string, propertyId: string, data: any) {
-  return prisma.tenancy.create({ data: { tenantId, propertyId, ...data } });
+  return prisma.tenancy.create({ data: { tenantId, propertyId, ...clean(data) } });
 }
 
 export async function updateTenancy(tenantId: string, id: string, data: any) {
-  return prisma.tenancy.updateMany({ where: { id, tenantId }, data });
+  return prisma.tenancy.updateMany({ where: { id, tenantId }, data: clean(data) });
 }
 
 export async function deleteTenancy(tenantId: string, id: string) {

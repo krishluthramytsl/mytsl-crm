@@ -5,23 +5,21 @@ import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   useProperty, useUpdateProperty, useDeleteProperty,
-  usePropertyViewings, useCreateViewing, useUpdateViewing, useDeleteViewing,
-  usePropertyCompliance, useUpsertCompliance, useDeleteCompliance,
-  usePropertyTenancies, useCreateTenancy, useUpdateTenancy, useDeleteTenancy,
+  useCreateViewing, useUpdateViewing, useDeleteViewing,
+  useUpsertCompliance, useDeleteCompliance,
+  useCreateTenancy, useUpdateTenancy, useDeleteTenancy,
   useCreateMaintenance, useUpdateMaintenance, useDeleteMaintenance,
   useCreateComplaint, useUpdateComplaint, useDeleteComplaint,
 } from '@/hooks/useProperties';
 import {
-  ArrowLeft, Building2, MapPin, BedDouble, Bath, Home, Pencil, Trash2,
-  Plus, Calendar, CheckCircle2, XCircle, Clock, AlertTriangle,
-  Wrench, MessageSquare, Shield, FileText, User, Phone, Banknote,
-  Star, MoreHorizontal, ChevronRight, Activity,
+  ArrowLeft, Building2, MapPin, BedDouble, Bath, Pencil, Trash2,
+  Plus, Calendar, AlertTriangle, Wrench, MessageSquare, Shield,
+  FileText, Banknote, Star, MoreHorizontal, Activity,
 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
@@ -42,8 +40,10 @@ function fmtDateTime(d?: string | null) {
 }
 function daysUntil(d?: string | null) {
   if (!d) return null;
-  const diff = Math.ceil((new Date(d).getTime() - Date.now()) / 86400000);
-  return diff;
+  return Math.ceil((new Date(d).getTime() - Date.now()) / 86400000);
+}
+function apiErrMsg(err: any) {
+  return err?.response?.data?.error ?? err?.message ?? 'Something went wrong';
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -85,9 +85,15 @@ const VIEWING_STATUS_LABEL: Record<string, string> = {
   scheduled: 'Scheduled', confirmed: 'Confirmed', completed: 'Completed',
   cancelled: 'Cancelled', no_show: 'No Show',
 };
+const MAINT_CATEGORIES = ['Plumbing','Electrical','Heating','Roofing','Structural','Damp','Pest Control','Locks & Security','Appliances','Decoration','Garden','Other'];
+const COMPLAINT_CATEGORIES = ['Noise','Damp & Mould','Repairs Overdue','Rent Dispute','Neighbour Dispute','Anti-Social Behaviour','Property Condition','Agent Conduct','Other'];
 
-// ── Sub-components ────────────────────────────────────────────────────────────
+// Small reusable error banner
+function ErrBanner({ msg }: { msg: string }) {
+  return <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2">{msg}</p>;
+}
 
+// Compliance row sub-component
 function ComplianceRow({ item, onEdit, onDelete }: { item: any; onEdit: () => void; onDelete: () => void }) {
   const days = daysUntil(item.expiresAt);
   const isExpired = item.status === 'expired' || (days !== null && days < 0);
@@ -99,7 +105,7 @@ function ComplianceRow({ item, onEdit, onDelete }: { item: any; onEdit: () => vo
           <Shield className={`h-4 w-4 ${isExpired ? 'text-red-600' : isWarning ? 'text-yellow-600' : 'text-green-600'}`} />
         </div>
         <div>
-          <p className="text-sm font-medium text-foreground">{COMPLIANCE_LABEL[item.type] ?? item.type}</p>
+          <p className="text-sm font-medium">{COMPLIANCE_LABEL[item.type] ?? item.type}</p>
           <p className="text-xs text-muted-foreground">
             {item.certNumber ? `Cert: ${item.certNumber} · ` : ''}{item.contractor ? `${item.contractor} · ` : ''}
             {item.expiresAt ? `Expires ${fmtDate(item.expiresAt)}` : 'No expiry set'}
@@ -108,9 +114,9 @@ function ComplianceRow({ item, onEdit, onDelete }: { item: any; onEdit: () => vo
       </div>
       <div className="flex items-center gap-2">
         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-          item.status === 'valid' && !isExpired ? 'bg-green-100 text-green-700' :
-          item.status === 'expired' || isExpired ? 'bg-red-100 text-red-700' :
-          item.status === 'expiring_soon' || isWarning ? 'bg-yellow-100 text-yellow-700' :
+          isExpired ? 'bg-red-100 text-red-700' :
+          isWarning ? 'bg-yellow-100 text-yellow-700' :
+          item.status === 'valid' ? 'bg-green-100 text-green-700' :
           'bg-gray-100 text-gray-600'
         }`}>
           {isExpired && item.status !== 'expired' ? 'Expired' :
@@ -141,48 +147,59 @@ export default function PropertyDetailPage() {
   const deleteProp = useDeleteProperty();
 
   const [showEditProp, setShowEditProp] = useState(false);
+  const [editPropErr, setEditPropErr] = useState('');
   const [editForm, setEditForm] = useState<any>({});
 
-  // Viewing state
+  // Viewing
   const createViewing = useCreateViewing(id);
   const updateViewing = useUpdateViewing(id);
   const deleteViewing = useDeleteViewing(id);
   const [showViewing, setShowViewing] = useState(false);
   const [editViewing, setEditViewing] = useState<any>(null);
+  const [viewingErr, setViewingErr] = useState('');
   const [viewingForm, setViewingForm] = useState({ scheduledAt: '', durationMins: '30', status: 'scheduled', notes: '', feedback: '' });
 
-  // Compliance state
+  // Compliance
   const upsertCompliance = useUpsertCompliance(id);
   const deleteCompliance = useDeleteCompliance(id);
   const [showCompliance, setShowCompliance] = useState(false);
+  const [complianceErr, setComplianceErr] = useState('');
   const [complianceForm, setComplianceForm] = useState<any>({ type: 'gas_safety', status: 'valid', certNumber: '', issuedAt: '', expiresAt: '', contractor: '', contractorPhone: '', cost: '', notes: '' });
 
-  // Maintenance state
+  // Maintenance
   const createMaintenance = useCreateMaintenance();
   const updateMaintenance = useUpdateMaintenance();
   const deleteMaintenance = useDeleteMaintenance();
   const [showMaint, setShowMaint] = useState(false);
   const [editMaint, setEditMaint] = useState<any>(null);
+  const [maintErr, setMaintErr] = useState('');
   const [maintForm, setMaintForm] = useState({ title: '', description: '', category: '', priority: 'medium', status: 'reported', contractor: '', contractorPhone: '', estimatedCost: '', scheduledDate: '', notes: '' });
 
-  // Complaint state
+  // Complaint
   const createComplaint = useCreateComplaint();
   const updateComplaint = useUpdateComplaint();
   const deleteComplaint = useDeleteComplaint();
   const [showComplaint, setShowComplaint] = useState(false);
   const [editComplaint, setEditComplaint] = useState<any>(null);
+  const [complaintErr, setComplaintErr] = useState('');
   const [complaintForm, setComplaintForm] = useState({ title: '', description: '', category: '', priority: 'medium', status: 'open', targetResolutionDate: '', notes: '' });
 
-  // Tenancy state
+  // Tenancy
   const createTenancy = useCreateTenancy(id);
   const updateTenancy = useUpdateTenancy(id);
   const deleteTenancy = useDeleteTenancy(id);
   const [showTenancy, setShowTenancy] = useState(false);
   const [editTenancy, setEditTenancy] = useState<any>(null);
+  const [tenancyErr, setTenancyErr] = useState('');
   const [tenancyForm, setTenancyForm] = useState({ tenancyType: 'AST', startDate: '', endDate: '', rentPcm: '', depositAmount: '', depositScheme: '', depositRef: '', status: 'active', notes: '' });
 
   if (isLoading) return <div className="p-8 text-center text-muted-foreground">Loading property...</div>;
-  if (!property) return <div className="p-8 text-center"><p className="text-muted-foreground">Property not found</p><Button className="mt-3" variant="outline" onClick={() => router.push('/properties')}>Back</Button></div>;
+  if (!property) return (
+    <div className="p-8 text-center">
+      <p className="text-muted-foreground">Property not found</p>
+      <Button className="mt-3" variant="outline" onClick={() => router.push('/properties')}>Back</Button>
+    </div>
+  );
 
   const viewings = property.viewings ?? [];
   const compliance = property.compliance ?? [];
@@ -190,7 +207,13 @@ export default function PropertyDetailPage() {
   const complaints = property.complaints ?? [];
   const tenancies = property.tenancies ?? [];
 
+  const openMaint = maintenances.filter((m: any) => !['completed','closed','cancelled'].includes(m.status));
+  const openComplaints = complaints.filter((c: any) => !['resolved','closed'].includes(c.status));
+  const activeTenancy = tenancies.find((t: any) => t.status === 'active');
+
+  // ── Edit property ───────────────────────────────────────────────────────────
   function openEditProp() {
+    setEditPropErr('');
     setEditForm({
       addressLine1: property.addressLine1, addressLine2: property.addressLine2 ?? '',
       city: property.city, county: property.county ?? '', postcode: property.postcode,
@@ -209,11 +232,14 @@ export default function PropertyDetailPage() {
 
   async function handleUpdateProp(e: React.FormEvent) {
     e.preventDefault();
-    const payload: any = { ...editForm };
-    ['bedrooms','bathrooms','receptionRooms','yearBuilt'].forEach(k => { if (payload[k]) payload[k] = parseInt(payload[k]); else delete payload[k]; });
-    ['floorAreaSqft','askingPrice','rentPcm','serviceCharge','groundRent'].forEach(k => { if (payload[k]) payload[k] = parseFloat(payload[k]); else delete payload[k]; });
-    await updateProp.mutateAsync({ id, ...payload });
-    setShowEditProp(false);
+    setEditPropErr('');
+    try {
+      const payload: any = { ...editForm };
+      ['bedrooms','bathrooms','receptionRooms','yearBuilt'].forEach(k => { if (payload[k]) payload[k] = parseInt(payload[k]); else delete payload[k]; });
+      ['floorAreaSqft','askingPrice','rentPcm','serviceCharge','groundRent'].forEach(k => { if (payload[k]) payload[k] = parseFloat(payload[k]); else delete payload[k]; });
+      await updateProp.mutateAsync({ id, ...payload });
+      setShowEditProp(false);
+    } catch (err) { setEditPropErr(apiErrMsg(err)); }
   }
 
   async function handleDeleteProp() {
@@ -222,58 +248,113 @@ export default function PropertyDetailPage() {
     router.push('/properties');
   }
 
-  // ── Viewing handlers ────────────────────────────────────────────────────────
+  // ── Viewing ─────────────────────────────────────────────────────────────────
+  function openNewViewing() {
+    setEditViewing(null); setViewingErr('');
+    setViewingForm({ scheduledAt: '', durationMins: '30', status: 'scheduled', notes: '', feedback: '' });
+    setShowViewing(true);
+  }
+  function openEditViewingDialog(v: any) {
+    setEditViewing(v); setViewingErr('');
+    setViewingForm({ scheduledAt: v.scheduledAt.slice(0,16), durationMins: String(v.durationMins), status: v.status, notes: v.notes ?? '', feedback: v.feedback ?? '' });
+    setShowViewing(true);
+  }
   async function submitViewing(e: React.FormEvent) {
-    e.preventDefault();
-    const body = { ...viewingForm, durationMins: parseInt(viewingForm.durationMins) };
-    if (editViewing) await updateViewing.mutateAsync({ id: editViewing.id, ...body });
-    else await createViewing.mutateAsync(body);
-    setShowViewing(false); setEditViewing(null); setViewingForm({ scheduledAt: '', durationMins: '30', status: 'scheduled', notes: '', feedback: '' });
+    e.preventDefault(); setViewingErr('');
+    try {
+      const body = { ...viewingForm, durationMins: parseInt(viewingForm.durationMins) };
+      if (editViewing) await updateViewing.mutateAsync({ id: editViewing.id, ...body });
+      else await createViewing.mutateAsync(body);
+      setShowViewing(false);
+    } catch (err) { setViewingErr(apiErrMsg(err)); }
   }
 
-  // ── Compliance handlers ─────────────────────────────────────────────────────
+  // ── Compliance ──────────────────────────────────────────────────────────────
+  function openComplianceDialog(c?: any) {
+    setComplianceErr('');
+    setComplianceForm(c ? {
+      type: c.type, status: c.status, certNumber: c.certNumber ?? '', issuedAt: c.issuedAt?.slice(0,10) ?? '',
+      expiresAt: c.expiresAt?.slice(0,10) ?? '', contractor: c.contractor ?? '',
+      contractorPhone: c.contractorPhone ?? '', cost: c.cost ?? '', notes: c.notes ?? '',
+    } : { type: 'gas_safety', status: 'valid', certNumber: '', issuedAt: '', expiresAt: '', contractor: '', contractorPhone: '', cost: '', notes: '' });
+    setShowCompliance(true);
+  }
   async function submitCompliance(e: React.FormEvent) {
-    e.preventDefault();
-    const body: any = { ...complianceForm };
-    if (body.cost) body.cost = parseFloat(body.cost); else delete body.cost;
-    if (!body.issuedAt) delete body.issuedAt;
-    if (!body.expiresAt) delete body.expiresAt;
-    await upsertCompliance.mutateAsync(body);
-    setShowCompliance(false);
-    setComplianceForm({ type: 'gas_safety', status: 'valid', certNumber: '', issuedAt: '', expiresAt: '', contractor: '', contractorPhone: '', cost: '', notes: '' });
+    e.preventDefault(); setComplianceErr('');
+    try {
+      const body: any = { ...complianceForm };
+      if (body.cost) body.cost = parseFloat(body.cost);
+      await upsertCompliance.mutateAsync(body);
+      setShowCompliance(false);
+    } catch (err) { setComplianceErr(apiErrMsg(err)); }
   }
 
-  // ── Maintenance handlers ────────────────────────────────────────────────────
+  // ── Maintenance ─────────────────────────────────────────────────────────────
+  function openNewMaint() {
+    setEditMaint(null); setMaintErr('');
+    setMaintForm({ title: '', description: '', category: '', priority: 'medium', status: 'reported', contractor: '', contractorPhone: '', estimatedCost: '', scheduledDate: '', notes: '' });
+    setShowMaint(true);
+  }
+  function openEditMaintDialog(m: any) {
+    setEditMaint(m); setMaintErr('');
+    setMaintForm({ title: m.title, description: m.description ?? '', category: m.category ?? '', priority: m.priority, status: m.status, contractor: m.contractor ?? '', contractorPhone: m.contractorPhone ?? '', estimatedCost: m.estimatedCost ? String(m.estimatedCost) : '', scheduledDate: m.scheduledDate?.slice(0,10) ?? '', notes: m.notes ?? '' });
+    setShowMaint(true);
+  }
   async function submitMaintenance(e: React.FormEvent) {
-    e.preventDefault();
-    const body: any = { ...maintForm, propertyId: id };
-    if (body.estimatedCost) body.estimatedCost = parseFloat(body.estimatedCost); else delete body.estimatedCost;
-    if (!body.scheduledDate) delete body.scheduledDate;
-    if (editMaint) await updateMaintenance.mutateAsync({ id: editMaint.id, ...body });
-    else await createMaintenance.mutateAsync(body);
-    setShowMaint(false); setEditMaint(null); setMaintForm({ title: '', description: '', category: '', priority: 'medium', status: 'reported', contractor: '', contractorPhone: '', estimatedCost: '', scheduledDate: '', notes: '' });
+    e.preventDefault(); setMaintErr('');
+    try {
+      const body: any = { ...maintForm, propertyId: id };
+      if (body.estimatedCost) body.estimatedCost = parseFloat(body.estimatedCost); else delete body.estimatedCost;
+      if (!body.scheduledDate) delete body.scheduledDate;
+      if (editMaint) await updateMaintenance.mutateAsync({ id: editMaint.id, ...body });
+      else await createMaintenance.mutateAsync(body);
+      setShowMaint(false);
+    } catch (err) { setMaintErr(apiErrMsg(err)); }
   }
 
-  // ── Complaint handlers ──────────────────────────────────────────────────────
+  // ── Complaint ───────────────────────────────────────────────────────────────
+  function openNewComplaint() {
+    setEditComplaint(null); setComplaintErr('');
+    setComplaintForm({ title: '', description: '', category: '', priority: 'medium', status: 'open', targetResolutionDate: '', notes: '' });
+    setShowComplaint(true);
+  }
+  function openEditComplaintDialog(c: any) {
+    setEditComplaint(c); setComplaintErr('');
+    setComplaintForm({ title: c.title, description: c.description ?? '', category: c.category ?? '', priority: c.priority, status: c.status, targetResolutionDate: c.targetResolutionDate?.slice(0,10) ?? '', notes: c.notes ?? '' });
+    setShowComplaint(true);
+  }
   async function submitComplaint(e: React.FormEvent) {
-    e.preventDefault();
-    const body: any = { ...complaintForm, propertyId: id };
-    if (!body.targetResolutionDate) delete body.targetResolutionDate;
-    if (editComplaint) await updateComplaint.mutateAsync({ id: editComplaint.id, ...body });
-    else await createComplaint.mutateAsync(body);
-    setShowComplaint(false); setEditComplaint(null); setComplaintForm({ title: '', description: '', category: '', priority: 'medium', status: 'open', targetResolutionDate: '', notes: '' });
+    e.preventDefault(); setComplaintErr('');
+    try {
+      const body: any = { ...complaintForm, propertyId: id };
+      if (editComplaint) await updateComplaint.mutateAsync({ id: editComplaint.id, ...body });
+      else await createComplaint.mutateAsync(body);
+      setShowComplaint(false);
+    } catch (err) { setComplaintErr(apiErrMsg(err)); }
   }
 
-  // ── Tenancy handlers ────────────────────────────────────────────────────────
+  // ── Tenancy ─────────────────────────────────────────────────────────────────
+  function openNewTenancy() {
+    setEditTenancy(null); setTenancyErr('');
+    setTenancyForm({ tenancyType: 'AST', startDate: '', endDate: '', rentPcm: '', depositAmount: '', depositScheme: '', depositRef: '', status: 'active', notes: '' });
+    setShowTenancy(true);
+  }
+  function openEditTenancyDialog(t: any) {
+    setEditTenancy(t); setTenancyErr('');
+    setTenancyForm({ tenancyType: t.tenancyType, startDate: t.startDate.slice(0,10), endDate: t.endDate?.slice(0,10) ?? '', rentPcm: String(t.rentPcm), depositAmount: t.depositAmount ? String(t.depositAmount) : '', depositScheme: t.depositScheme ?? '', depositRef: t.depositRef ?? '', status: t.status, notes: t.notes ?? '' });
+    setShowTenancy(true);
+  }
   async function submitTenancy(e: React.FormEvent) {
-    e.preventDefault();
-    const body: any = { ...tenancyForm };
-    if (body.rentPcm) body.rentPcm = parseFloat(body.rentPcm); else delete body.rentPcm;
-    if (body.depositAmount) body.depositAmount = parseFloat(body.depositAmount); else delete body.depositAmount;
-    if (!body.endDate) delete body.endDate;
-    if (editTenancy) await updateTenancy.mutateAsync({ id: editTenancy.id, ...body });
-    else await createTenancy.mutateAsync(body);
-    setShowTenancy(false); setEditTenancy(null); setTenancyForm({ tenancyType: 'AST', startDate: '', endDate: '', rentPcm: '', depositAmount: '', depositScheme: '', depositRef: '', status: 'active', notes: '' });
+    e.preventDefault(); setTenancyErr('');
+    try {
+      const body: any = { ...tenancyForm };
+      if (body.rentPcm) body.rentPcm = parseFloat(body.rentPcm); else delete body.rentPcm;
+      if (body.depositAmount) body.depositAmount = parseFloat(body.depositAmount); else delete body.depositAmount;
+      if (!body.endDate) delete body.endDate;
+      if (editTenancy) await updateTenancy.mutateAsync({ id: editTenancy.id, ...body });
+      else await createTenancy.mutateAsync(body);
+      setShowTenancy(false);
+    } catch (err) { setTenancyErr(apiErrMsg(err)); }
   }
 
   return (
@@ -310,14 +391,10 @@ export default function PropertyDetailPage() {
           </div>
         </div>
 
-        {/* Key facts */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-border">
-          <div>
-            <p className="text-xs text-muted-foreground">Type</p>
-            <p className="text-sm font-medium">{TYPE_LABEL[property.propertyType] ?? property.propertyType}{property.tenure ? ` · ${property.tenure.replace('_', ' ')}` : ''}</p>
-          </div>
-          {property.bedrooms && <div><p className="text-xs text-muted-foreground">Bedrooms</p><p className="text-sm font-medium flex items-center gap-1"><BedDouble className="h-3.5 w-3.5" />{property.bedrooms}</p></div>}
-          {property.bathrooms && <div><p className="text-xs text-muted-foreground">Bathrooms</p><p className="text-sm font-medium flex items-center gap-1"><Bath className="h-3.5 w-3.5" />{property.bathrooms}</p></div>}
+          <div><p className="text-xs text-muted-foreground">Type</p><p className="text-sm font-medium">{TYPE_LABEL[property.propertyType] ?? property.propertyType}{property.tenure ? ` · ${property.tenure.replace('_',' ')}` : ''}</p></div>
+          {property.bedrooms != null && <div><p className="text-xs text-muted-foreground">Bedrooms</p><p className="text-sm font-medium flex items-center gap-1"><BedDouble className="h-3.5 w-3.5" />{property.bedrooms}</p></div>}
+          {property.bathrooms != null && <div><p className="text-xs text-muted-foreground">Bathrooms</p><p className="text-sm font-medium flex items-center gap-1"><Bath className="h-3.5 w-3.5" />{property.bathrooms}</p></div>}
           {property.floorAreaSqft && <div><p className="text-xs text-muted-foreground">Floor area</p><p className="text-sm font-medium">{property.floorAreaSqft} sqft</p></div>}
           {property.councilTaxBand && <div><p className="text-xs text-muted-foreground">Council tax</p><p className="text-sm font-medium">Band {property.councilTaxBand}</p></div>}
           {property.yearBuilt && <div><p className="text-xs text-muted-foreground">Year built</p><p className="text-sm font-medium">{property.yearBuilt}</p></div>}
@@ -328,49 +405,56 @@ export default function PropertyDetailPage() {
         {property.description && <p className="text-sm text-muted-foreground pt-1 border-t border-border">{property.description}</p>}
       </div>
 
-      {/* Alert strip for open items */}
-      {(maintenances.filter((m: any) => !['completed','closed','cancelled'].includes(m.status)).length > 0 || complaints.filter((c: any) => !['resolved','closed'].includes(c.status)).length > 0) && (
+      {/* Open issue alert */}
+      {(openMaint.length > 0 || openComplaints.length > 0) && (
         <div className="flex items-center gap-3 px-4 py-3 bg-orange-50 border border-orange-200 rounded-lg">
           <AlertTriangle className="h-4 w-4 text-orange-600 flex-shrink-0" />
           <p className="text-sm text-orange-800">
-            {maintenances.filter((m: any) => !['completed','closed','cancelled'].includes(m.status)).length > 0 && `${maintenances.filter((m: any) => !['completed','closed','cancelled'].includes(m.status)).length} open maintenance issue(s)`}
-            {maintenances.filter((m: any) => !['completed','closed','cancelled'].includes(m.status)).length > 0 && complaints.filter((c: any) => !['resolved','closed'].includes(c.status)).length > 0 && ' · '}
-            {complaints.filter((c: any) => !['resolved','closed'].includes(c.status)).length > 0 && `${complaints.filter((c: any) => !['resolved','closed'].includes(c.status)).length} open complaint(s)`}
+            {openMaint.length > 0 && `${openMaint.length} open maintenance issue${openMaint.length > 1 ? 's' : ''}`}
+            {openMaint.length > 0 && openComplaints.length > 0 && ' · '}
+            {openComplaints.length > 0 && `${openComplaints.length} open complaint${openComplaints.length > 1 ? 's' : ''}`}
+          </p>
+        </div>
+      )}
+
+      {/* Active tenancy strip */}
+      {activeTenancy && (
+        <div className="flex items-center gap-3 px-4 py-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+          <p className="text-sm text-blue-800">
+            Active {activeTenancy.tenancyType} tenancy · {fmtGBP(activeTenancy.rentPcm, true)} · from {fmtDate(activeTenancy.startDate)}{activeTenancy.endDate ? ` to ${fmtDate(activeTenancy.endDate)}` : ' (periodic)'}
           </p>
         </div>
       )}
 
       {/* Tabs */}
-      <Tabs defaultValue="viewings">
+      <Tabs defaultValue="maintenance">
         <TabsList className="flex-wrap h-auto gap-1">
           <TabsTrigger value="viewings">Viewings ({viewings.length})</TabsTrigger>
-          <TabsTrigger value="compliance">Compliance ({compliance.length})</TabsTrigger>
+          <TabsTrigger value="compliance">
+            Compliance ({compliance.length})
+            {compliance.some((c: any) => c.status === 'expired' || (daysUntil(c.expiresAt) !== null && daysUntil(c.expiresAt)! < 90)) && (
+              <span className="ml-1.5 bg-yellow-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">!</span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="tenancies">Tenancies ({tenancies.length})</TabsTrigger>
           <TabsTrigger value="maintenance">
             Maintenance
-            {maintenances.filter((m: any) => !['completed','closed','cancelled'].includes(m.status)).length > 0 && (
-              <span className="ml-1.5 bg-orange-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">
-                {maintenances.filter((m: any) => !['completed','closed','cancelled'].includes(m.status)).length}
-              </span>
-            )}
+            {openMaint.length > 0 && <span className="ml-1.5 bg-orange-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{openMaint.length}</span>}
           </TabsTrigger>
           <TabsTrigger value="complaints">
             Complaints
-            {complaints.filter((c: any) => !['resolved','closed'].includes(c.status)).length > 0 && (
-              <span className="ml-1.5 bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">
-                {complaints.filter((c: any) => !['resolved','closed'].includes(c.status)).length}
-              </span>
-            )}
+            {openComplaints.length > 0 && <span className="ml-1.5 bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{openComplaints.length}</span>}
           </TabsTrigger>
           <TabsTrigger value="financial">Financial</TabsTrigger>
         </TabsList>
 
-        {/* ── Viewings tab ──────────────────────────────────────────────────── */}
+        {/* ── Viewings ──────────────────────────────────────────────────────────── */}
         <TabsContent value="viewings" className="mt-4">
           <div className="rounded-xl border border-border bg-card overflow-hidden">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-              <p className="text-sm font-semibold">Viewings</p>
-              <Button size="sm" onClick={() => { setEditViewing(null); setShowViewing(true); }}><Plus className="h-3.5 w-3.5 mr-1.5" />Schedule</Button>
+              <p className="text-sm font-semibold">Viewings ({viewings.length})</p>
+              <Button size="sm" onClick={openNewViewing}><Plus className="h-3.5 w-3.5 mr-1.5" />Schedule</Button>
             </div>
             {viewings.length === 0 ? <p className="text-center text-sm text-muted-foreground py-10">No viewings scheduled</p> : (
               <div className="divide-y divide-border">
@@ -381,8 +465,9 @@ export default function PropertyDetailPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium">{fmtDateTime(v.scheduledAt)}</p>
-                      <p className="text-xs text-muted-foreground">{v.durationMins} min · {VIEWING_STATUS_LABEL[v.status] ?? v.status}</p>
+                      <p className="text-xs text-muted-foreground">{v.durationMins} min</p>
                       {v.feedback && <p className="text-xs text-muted-foreground mt-0.5 italic">"{v.feedback}"</p>}
+                      {v.notes && <p className="text-xs text-muted-foreground mt-0.5">{v.notes}</p>}
                     </div>
                     <span className={`text-xs px-2 py-0.5 rounded-full ${v.status === 'completed' ? 'bg-green-100 text-green-700' : v.status === 'confirmed' ? 'bg-blue-100 text-blue-700' : v.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
                       {VIEWING_STATUS_LABEL[v.status] ?? v.status}
@@ -390,7 +475,7 @@ export default function PropertyDetailPage() {
                     <DropdownMenu>
                       <DropdownMenuTrigger className="h-7 w-7 flex items-center justify-center rounded hover:bg-accent"><MoreHorizontal className="h-3.5 w-3.5" /></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => { setEditViewing(v); setViewingForm({ scheduledAt: v.scheduledAt.slice(0,16), durationMins: String(v.durationMins), status: v.status, notes: v.notes ?? '', feedback: v.feedback ?? '' }); setShowViewing(true); }}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openEditViewingDialog(v)}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>
                         <DropdownMenuItem className="text-destructive" onClick={() => deleteViewing.mutate(v.id)}><Trash2 className="h-4 w-4 mr-2" />Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -401,32 +486,38 @@ export default function PropertyDetailPage() {
           </div>
         </TabsContent>
 
-        {/* ── Compliance tab ────────────────────────────────────────────────── */}
+        {/* ── Compliance ────────────────────────────────────────────────────────── */}
         <TabsContent value="compliance" className="mt-4">
           <div className="rounded-xl border border-border bg-card overflow-hidden">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-              <p className="text-sm font-semibold">Compliance Certificates</p>
-              <Button size="sm" onClick={() => setShowCompliance(true)}><Plus className="h-3.5 w-3.5 mr-1.5" />Add / Update</Button>
+              <div>
+                <p className="text-sm font-semibold">Compliance Certificates</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Track gas safety, EICR, EPC and other legal certificates — alerts when expiring within 90 days</p>
+              </div>
+              <Button size="sm" onClick={() => openComplianceDialog()}><Plus className="h-3.5 w-3.5 mr-1.5" />Add / Update</Button>
             </div>
-            {compliance.length === 0 ? <p className="text-center text-sm text-muted-foreground py-10">No compliance records — add certificates to track expiry</p> : (
+            {compliance.length === 0 ? (
+              <div className="py-10 text-center">
+                <Shield className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground">No compliance records — add certificates to track expiry</p>
+                <p className="text-xs text-muted-foreground mt-1">Gas Safety (annual), EICR (5yr), EPC (10yr), HMO Licence (5yr) etc.</p>
+              </div>
+            ) : (
               <div className="divide-y divide-border">
                 {compliance.map((c: any) => (
-                  <ComplianceRow key={c.id} item={c}
-                    onEdit={() => { setComplianceForm({ type: c.type, status: c.status, certNumber: c.certNumber ?? '', issuedAt: c.issuedAt?.slice(0,10) ?? '', expiresAt: c.expiresAt?.slice(0,10) ?? '', contractor: c.contractor ?? '', contractorPhone: c.contractorPhone ?? '', cost: c.cost ?? '', notes: c.notes ?? '' }); setShowCompliance(true); }}
-                    onDelete={() => deleteCompliance.mutate(c.id)}
-                  />
+                  <ComplianceRow key={c.id} item={c} onEdit={() => openComplianceDialog(c)} onDelete={() => deleteCompliance.mutate(c.id)} />
                 ))}
               </div>
             )}
           </div>
         </TabsContent>
 
-        {/* ── Tenancies tab ─────────────────────────────────────────────────── */}
+        {/* ── Tenancies ─────────────────────────────────────────────────────────── */}
         <TabsContent value="tenancies" className="mt-4">
           <div className="rounded-xl border border-border bg-card overflow-hidden">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
               <p className="text-sm font-semibold">Tenancy History</p>
-              <Button size="sm" onClick={() => { setEditTenancy(null); setShowTenancy(true); }}><Plus className="h-3.5 w-3.5 mr-1.5" />New Tenancy</Button>
+              <Button size="sm" onClick={openNewTenancy}><Plus className="h-3.5 w-3.5 mr-1.5" />New Tenancy</Button>
             </div>
             {tenancies.length === 0 ? <p className="text-center text-sm text-muted-foreground py-10">No tenancy records</p> : (
               <div className="divide-y divide-border">
@@ -444,11 +535,12 @@ export default function PropertyDetailPage() {
                         {fmtDate(t.startDate)} — {t.endDate ? fmtDate(t.endDate) : 'Ongoing'} · {fmtGBP(t.rentPcm, true)}
                       </p>
                       {t.depositScheme && <p className="text-xs text-muted-foreground">Deposit: {fmtGBP(t.depositAmount)} · {t.depositScheme}{t.depositRef ? ` · ${t.depositRef}` : ''}</p>}
+                      {t.notes && <p className="text-xs text-muted-foreground mt-0.5">{t.notes}</p>}
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger className="h-7 w-7 flex items-center justify-center rounded hover:bg-accent"><MoreHorizontal className="h-3.5 w-3.5" /></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => { setEditTenancy(t); setTenancyForm({ tenancyType: t.tenancyType, startDate: t.startDate.slice(0,10), endDate: t.endDate?.slice(0,10) ?? '', rentPcm: String(t.rentPcm), depositAmount: t.depositAmount ? String(t.depositAmount) : '', depositScheme: t.depositScheme ?? '', depositRef: t.depositRef ?? '', status: t.status, notes: t.notes ?? '' }); setShowTenancy(true); }}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openEditTenancyDialog(t)}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>
                         <DropdownMenuItem className="text-destructive" onClick={() => deleteTenancy.mutate(t.id)}><Trash2 className="h-4 w-4 mr-2" />Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -459,36 +551,38 @@ export default function PropertyDetailPage() {
           </div>
         </TabsContent>
 
-        {/* ── Maintenance tab ───────────────────────────────────────────────── */}
+        {/* ── Maintenance ───────────────────────────────────────────────────────── */}
         <TabsContent value="maintenance" className="mt-4">
           <div className="rounded-xl border border-border bg-card overflow-hidden">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-              <p className="text-sm font-semibold">Maintenance & Repairs</p>
-              <Button size="sm" onClick={() => { setEditMaint(null); setShowMaint(true); }}><Plus className="h-3.5 w-3.5 mr-1.5" />Log Issue</Button>
+              <div>
+                <p className="text-sm font-semibold">Maintenance & Repairs</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{openMaint.length > 0 ? `${openMaint.length} open issue${openMaint.length > 1 ? 's' : ''}` : 'No open issues'} · {maintenances.filter((m: any) => m.status === 'completed').length} completed</p>
+              </div>
+              <Button size="sm" onClick={openNewMaint}><Plus className="h-3.5 w-3.5 mr-1.5" />Log Issue</Button>
             </div>
             {maintenances.length === 0 ? <p className="text-center text-sm text-muted-foreground py-10">No maintenance records</p> : (
               <div className="divide-y divide-border">
                 {maintenances.map((m: any) => (
                   <div key={m.id} className="flex items-start gap-3 px-5 py-4">
-                    <div className={`h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${PRIORITY_COLOR[m.priority]?.includes('red') ? 'bg-red-100' : m.priority === 'high' ? 'bg-orange-100' : m.priority === 'medium' ? 'bg-yellow-100' : 'bg-gray-100'}`}>
-                      <Wrench className={`h-4 w-4 ${m.priority === 'emergency' || m.priority === 'urgent' ? 'text-red-600' : m.priority === 'high' ? 'text-orange-600' : m.priority === 'medium' ? 'text-yellow-600' : 'text-gray-500'}`} />
+                    <div className={`h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${['emergency','urgent'].includes(m.priority) ? 'bg-red-100' : m.priority === 'high' ? 'bg-orange-100' : m.priority === 'medium' ? 'bg-yellow-100' : 'bg-gray-100'}`}>
+                      <Wrench className={`h-4 w-4 ${['emergency','urgent'].includes(m.priority) ? 'text-red-600' : m.priority === 'high' ? 'text-orange-600' : m.priority === 'medium' ? 'text-yellow-600' : 'text-gray-500'}`} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-medium">{m.title}</p>
                         <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${PRIORITY_COLOR[m.priority]}`}>{m.priority}</span>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${['completed','closed'].includes(m.status) ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>{MAINT_STATUS_LABEL[m.status] ?? m.status}</span>
                       </div>
                       {m.description && <p className="text-xs text-muted-foreground mt-0.5">{m.description}</p>}
                       <p className="text-xs text-muted-foreground mt-1">
-                        {MAINT_STATUS_LABEL[m.status] ?? m.status} · Reported {fmtDate(m.reportedAt)}
-                        {m.contractor ? ` · ${m.contractor}` : ''}
-                        {m.estimatedCost ? ` · Est. ${fmtGBP(m.estimatedCost)}` : ''}
+                        Reported {fmtDate(m.reportedAt)}{m.category ? ` · ${m.category}` : ''}{m.contractor ? ` · ${m.contractor}` : ''}{m.estimatedCost ? ` · Est. ${fmtGBP(m.estimatedCost)}` : ''}{m.scheduledDate ? ` · Scheduled ${fmtDate(m.scheduledDate)}` : ''}
                       </p>
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger className="h-7 w-7 flex items-center justify-center rounded hover:bg-accent"><MoreHorizontal className="h-3.5 w-3.5" /></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => { setEditMaint(m); setMaintForm({ title: m.title, description: m.description ?? '', category: m.category ?? '', priority: m.priority, status: m.status, contractor: m.contractor ?? '', contractorPhone: m.contractorPhone ?? '', estimatedCost: m.estimatedCost ? String(m.estimatedCost) : '', scheduledDate: m.scheduledDate?.slice(0,10) ?? '', notes: m.notes ?? '' }); setShowMaint(true); }}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openEditMaintDialog(m)}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>
                         <DropdownMenuItem className="text-destructive" onClick={() => deleteMaintenance.mutate(m.id)}><Trash2 className="h-4 w-4 mr-2" />Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -499,12 +593,15 @@ export default function PropertyDetailPage() {
           </div>
         </TabsContent>
 
-        {/* ── Complaints tab ────────────────────────────────────────────────── */}
+        {/* ── Complaints ────────────────────────────────────────────────────────── */}
         <TabsContent value="complaints" className="mt-4">
           <div className="rounded-xl border border-border bg-card overflow-hidden">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-              <p className="text-sm font-semibold">Complaints</p>
-              <Button size="sm" onClick={() => { setEditComplaint(null); setShowComplaint(true); }}><Plus className="h-3.5 w-3.5 mr-1.5" />Log Complaint</Button>
+              <div>
+                <p className="text-sm font-semibold">Complaints</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{openComplaints.length > 0 ? `${openComplaints.length} open` : 'No open complaints'} · {complaints.filter((c: any) => ['resolved','closed'].includes(c.status)).length} resolved</p>
+              </div>
+              <Button size="sm" onClick={openNewComplaint}><Plus className="h-3.5 w-3.5 mr-1.5" />Log Complaint</Button>
             </div>
             {complaints.length === 0 ? <p className="text-center text-sm text-muted-foreground py-10">No complaints logged</p> : (
               <div className="divide-y divide-border">
@@ -517,19 +614,18 @@ export default function PropertyDetailPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-medium">{c.title}</p>
                         <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${PRIORITY_COLOR[c.priority]}`}>{c.priority}</span>
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${c.status === 'resolved' || c.status === 'closed' ? 'bg-green-100 text-green-700' : c.status === 'escalated' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{COMPLAINT_STATUS_LABEL[c.status] ?? c.status}</span>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${['resolved','closed'].includes(c.status) ? 'bg-green-100 text-green-700' : c.status === 'escalated' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{COMPLAINT_STATUS_LABEL[c.status] ?? c.status}</span>
                       </div>
                       {c.description && <p className="text-xs text-muted-foreground mt-0.5">{c.description}</p>}
                       <p className="text-xs text-muted-foreground mt-1">
-                        Reported {fmtDate(c.reportedAt)}{c.targetResolutionDate ? ` · Target: ${fmtDate(c.targetResolutionDate)}` : ''}
-                        {c.category ? ` · ${c.category}` : ''}
+                        Reported {fmtDate(c.reportedAt)}{c.category ? ` · ${c.category}` : ''}{c.targetResolutionDate ? ` · Target ${fmtDate(c.targetResolutionDate)}` : ''}
                       </p>
                       {c.resolution && <p className="text-xs text-green-700 mt-1 bg-green-50 px-2 py-1 rounded">Resolution: {c.resolution}</p>}
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger className="h-7 w-7 flex items-center justify-center rounded hover:bg-accent"><MoreHorizontal className="h-3.5 w-3.5" /></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => { setEditComplaint(c); setComplaintForm({ title: c.title, description: c.description ?? '', category: c.category ?? '', priority: c.priority, status: c.status, targetResolutionDate: c.targetResolutionDate?.slice(0,10) ?? '', notes: c.notes ?? '' }); setShowComplaint(true); }}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openEditComplaintDialog(c)}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>
                         <DropdownMenuItem className="text-destructive" onClick={() => deleteComplaint.mutate(c.id)}><Trash2 className="h-4 w-4 mr-2" />Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -540,7 +636,7 @@ export default function PropertyDetailPage() {
           </div>
         </TabsContent>
 
-        {/* ── Financial tab ─────────────────────────────────────────────────── */}
+        {/* ── Financial ─────────────────────────────────────────────────────────── */}
         <TabsContent value="financial" className="mt-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="rounded-xl border border-border bg-card p-5 space-y-3">
@@ -551,6 +647,7 @@ export default function PropertyDetailPage() {
                 {property.rentPcm && <div className="flex justify-between text-sm"><span className="text-muted-foreground">Annual rent</span><span className="font-semibold">{fmtGBP(property.rentPcm * 12)}</span></div>}
                 {property.serviceCharge && <div className="flex justify-between text-sm"><span className="text-muted-foreground">Service charge</span><span className="font-semibold">{fmtGBP(property.serviceCharge)} pa</span></div>}
                 {property.groundRent && <div className="flex justify-between text-sm"><span className="text-muted-foreground">Ground rent</span><span className="font-semibold">{fmtGBP(property.groundRent)} pa</span></div>}
+                {!property.askingPrice && !property.rentPcm && <p className="text-sm text-muted-foreground">No pricing set — edit property to add</p>}
               </div>
             </div>
             <div className="rounded-xl border border-border bg-card p-5 space-y-3">
@@ -559,21 +656,42 @@ export default function PropertyDetailPage() {
                 {maintenances.filter((m: any) => m.estimatedCost || m.actualCost).map((m: any) => (
                   <div key={m.id} className="flex justify-between text-sm">
                     <span className="text-muted-foreground truncate max-w-[150px]">{m.title}</span>
-                    <span className="font-medium">{fmtGBP(m.actualCost ?? m.estimatedCost)}{!m.actualCost ? ' est.' : ''}</span>
+                    <span className={`font-medium ${m.actualCost ? 'text-foreground' : 'text-muted-foreground'}`}>{fmtGBP(m.actualCost ?? m.estimatedCost)}{!m.actualCost ? ' est.' : ''}</span>
                   </div>
                 ))}
-                {maintenances.filter((m: any) => m.estimatedCost || m.actualCost).length === 0 && <p className="text-sm text-muted-foreground">No cost records</p>}
+                {maintenances.filter((m: any) => m.estimatedCost || m.actualCost).length === 0 && <p className="text-sm text-muted-foreground">No cost records yet</p>}
+                {maintenances.filter((m: any) => m.actualCost).length > 0 && (
+                  <div className="flex justify-between text-sm font-semibold pt-2 border-t border-border">
+                    <span>Total actual</span>
+                    <span>{fmtGBP(maintenances.reduce((sum: number, m: any) => sum + (m.actualCost ?? 0), 0))}</span>
+                  </div>
+                )}
               </div>
             </div>
+            {activeTenancy && (
+              <div className="rounded-xl border border-border bg-card p-5 space-y-3 sm:col-span-2">
+                <p className="text-sm font-semibold flex items-center gap-2"><FileText className="h-4 w-4 text-primary" />Active Tenancy Summary</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div><p className="text-xs text-muted-foreground">Type</p><p className="text-sm font-medium">{activeTenancy.tenancyType}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Monthly rent</p><p className="text-sm font-bold text-primary">{fmtGBP(activeTenancy.rentPcm)}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Deposit</p><p className="text-sm font-medium">{fmtGBP(activeTenancy.depositAmount)}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Deposit scheme</p><p className="text-sm font-medium">{activeTenancy.depositScheme ?? '—'}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Start</p><p className="text-sm font-medium">{fmtDate(activeTenancy.startDate)}</p></div>
+                  <div><p className="text-xs text-muted-foreground">End</p><p className="text-sm font-medium">{activeTenancy.endDate ? fmtDate(activeTenancy.endDate) : 'Periodic'}</p></div>
+                  {activeTenancy.depositRef && <div><p className="text-xs text-muted-foreground">Deposit ref</p><p className="text-sm font-medium">{activeTenancy.depositRef}</p></div>}
+                </div>
+              </div>
+            )}
           </div>
         </TabsContent>
       </Tabs>
 
-      {/* ── Edit Property Dialog ──────────────────────────────────────────────── */}
+      {/* ── Edit Property Dialog ──────────────────────────────────────────────────── */}
       <Dialog open={showEditProp} onOpenChange={o => !o && setShowEditProp(false)}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit Property</DialogTitle></DialogHeader>
           <form onSubmit={handleUpdateProp} className="space-y-4 pt-2">
+            {editPropErr && <ErrBanner msg={editPropErr} />}
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2 space-y-1.5"><Label>Address line 1 *</Label><Input value={editForm.addressLine1 ?? ''} onChange={e => setEditForm((p: any) => ({ ...p, addressLine1: e.target.value }))} required /></div>
               <div className="space-y-1.5"><Label>Address line 2</Label><Input value={editForm.addressLine2 ?? ''} onChange={e => setEditForm((p: any) => ({ ...p, addressLine2: e.target.value }))} /></div>
@@ -599,11 +717,12 @@ export default function PropertyDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Viewing Dialog ────────────────────────────────────────────────────── */}
-      <Dialog open={showViewing} onOpenChange={o => !o && (setShowViewing(false), setEditViewing(null))}>
+      {/* ── Viewing Dialog ────────────────────────────────────────────────────────── */}
+      <Dialog open={showViewing} onOpenChange={o => !o && setShowViewing(false)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{editViewing ? 'Edit Viewing' : 'Schedule Viewing'}</DialogTitle></DialogHeader>
           <form onSubmit={submitViewing} className="space-y-4 pt-2">
+            {viewingErr && <ErrBanner msg={viewingErr} />}
             <div className="space-y-1.5"><Label>Date & time *</Label><Input type="datetime-local" value={viewingForm.scheduledAt} onChange={e => setViewingForm(p => ({ ...p, scheduledAt: e.target.value }))} required /></div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Duration (mins)</Label><Input type="number" min="15" step="15" value={viewingForm.durationMins} onChange={e => setViewingForm(p => ({ ...p, durationMins: e.target.value }))} /></div>
@@ -616,16 +735,17 @@ export default function PropertyDetailPage() {
             </div>
             <div className="space-y-1.5"><Label>Notes</Label><Input value={viewingForm.notes} onChange={e => setViewingForm(p => ({ ...p, notes: e.target.value }))} placeholder="Any notes..." /></div>
             {editViewing && <div className="space-y-1.5"><Label>Feedback (post-viewing)</Label><Input value={viewingForm.feedback} onChange={e => setViewingForm(p => ({ ...p, feedback: e.target.value }))} placeholder="Applicant feedback..." /></div>}
-            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowViewing(false)}>Cancel</Button><Button type="submit">{editViewing ? 'Save' : 'Schedule'}</Button></div>
+            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowViewing(false)}>Cancel</Button><Button type="submit" disabled={createViewing.isPending || updateViewing.isPending}>{editViewing ? 'Save' : 'Schedule'}</Button></div>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* ── Compliance Dialog ─────────────────────────────────────────────────── */}
+      {/* ── Compliance Dialog ─────────────────────────────────────────────────────── */}
       <Dialog open={showCompliance} onOpenChange={o => !o && setShowCompliance(false)}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Add / Update Compliance</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Add / Update Compliance Certificate</DialogTitle></DialogHeader>
           <form onSubmit={submitCompliance} className="space-y-4 pt-2">
+            {complianceErr && <ErrBanner msg={complianceErr} />}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Certificate type *</Label>
                 <Select value={complianceForm.type} onValueChange={v => setComplianceForm((p: any) => ({ ...p, type: v }))}>
@@ -649,23 +769,24 @@ export default function PropertyDetailPage() {
               <div className="space-y-1.5"><Label>Contractor phone</Label><Input value={complianceForm.contractorPhone} onChange={e => setComplianceForm((p: any) => ({ ...p, contractorPhone: e.target.value }))} placeholder="07700 900000" /></div>
             </div>
             <div className="space-y-1.5"><Label>Notes</Label><Input value={complianceForm.notes} onChange={e => setComplianceForm((p: any) => ({ ...p, notes: e.target.value }))} /></div>
-            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowCompliance(false)}>Cancel</Button><Button type="submit">Save</Button></div>
+            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowCompliance(false)}>Cancel</Button><Button type="submit" disabled={upsertCompliance.isPending}>Save</Button></div>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* ── Maintenance Dialog ────────────────────────────────────────────────── */}
-      <Dialog open={showMaint} onOpenChange={o => !o && (setShowMaint(false), setEditMaint(null))}>
+      {/* ── Maintenance Dialog ────────────────────────────────────────────────────── */}
+      <Dialog open={showMaint} onOpenChange={o => !o && setShowMaint(false)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{editMaint ? 'Edit Issue' : 'Log Maintenance Issue'}</DialogTitle></DialogHeader>
           <form onSubmit={submitMaintenance} className="space-y-4 pt-2">
+            {maintErr && <ErrBanner msg={maintErr} />}
             <div className="space-y-1.5"><Label>Title *</Label><Input value={maintForm.title} onChange={e => setMaintForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Boiler not working" required /></div>
             <div className="space-y-1.5"><Label>Description</Label><textarea className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none" rows={2} value={maintForm.description} onChange={e => setMaintForm(p => ({ ...p, description: e.target.value }))} /></div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Category</Label>
-                <Select value={maintForm.category} onValueChange={v => setMaintForm(p => ({ ...p, category: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent>{['Plumbing','Electrical','Heating','Roofing','Structural','Damp','Pest Control','Locks & Security','Appliances','Decoration','Garden','Other'].map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                <Select value={maintForm.category || '_none'} onValueChange={v => setMaintForm(p => ({ ...p, category: v === '_none' ? '' : v }))}>
+                  <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
+                  <SelectContent><SelectItem value="_none">None</SelectItem>{MAINT_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5"><Label>Priority</Label>
@@ -685,23 +806,24 @@ export default function PropertyDetailPage() {
               <div className="space-y-1.5"><Label>Contractor phone</Label><Input value={maintForm.contractorPhone} onChange={e => setMaintForm(p => ({ ...p, contractorPhone: e.target.value }))} /></div>
               <div className="col-span-2 space-y-1.5"><Label>Scheduled date</Label><Input type="date" value={maintForm.scheduledDate} onChange={e => setMaintForm(p => ({ ...p, scheduledDate: e.target.value }))} /></div>
             </div>
-            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowMaint(false)}>Cancel</Button><Button type="submit">{editMaint ? 'Save' : 'Log Issue'}</Button></div>
+            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowMaint(false)}>Cancel</Button><Button type="submit" disabled={createMaintenance.isPending || updateMaintenance.isPending}>{editMaint ? 'Save' : 'Log Issue'}</Button></div>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* ── Complaint Dialog ──────────────────────────────────────────────────── */}
-      <Dialog open={showComplaint} onOpenChange={o => !o && (setShowComplaint(false), setEditComplaint(null))}>
+      {/* ── Complaint Dialog ──────────────────────────────────────────────────────── */}
+      <Dialog open={showComplaint} onOpenChange={o => !o && setShowComplaint(false)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{editComplaint ? 'Edit Complaint' : 'Log Complaint'}</DialogTitle></DialogHeader>
           <form onSubmit={submitComplaint} className="space-y-4 pt-2">
+            {complaintErr && <ErrBanner msg={complaintErr} />}
             <div className="space-y-1.5"><Label>Title *</Label><Input value={complaintForm.title} onChange={e => setComplaintForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Noise from neighbours" required /></div>
             <div className="space-y-1.5"><Label>Description</Label><textarea className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none" rows={2} value={complaintForm.description} onChange={e => setComplaintForm(p => ({ ...p, description: e.target.value }))} /></div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Category</Label>
-                <Select value={complaintForm.category} onValueChange={v => setComplaintForm(p => ({ ...p, category: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent>{['Noise','Damp & Mould','Repairs Overdue','Rent Dispute','Neighbour Dispute','Anti-Social Behaviour','Property Condition','Agent Conduct','Other'].map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                <Select value={complaintForm.category || '_none'} onValueChange={v => setComplaintForm(p => ({ ...p, category: v === '_none' ? '' : v }))}>
+                  <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
+                  <SelectContent><SelectItem value="_none">None</SelectItem>{COMPLAINT_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5"><Label>Priority</Label>
@@ -718,16 +840,17 @@ export default function PropertyDetailPage() {
               </div>
               <div className="space-y-1.5"><Label>Target resolution</Label><Input type="date" value={complaintForm.targetResolutionDate} onChange={e => setComplaintForm(p => ({ ...p, targetResolutionDate: e.target.value }))} /></div>
             </div>
-            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowComplaint(false)}>Cancel</Button><Button type="submit">{editComplaint ? 'Save' : 'Log Complaint'}</Button></div>
+            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowComplaint(false)}>Cancel</Button><Button type="submit" disabled={createComplaint.isPending || updateComplaint.isPending}>{editComplaint ? 'Save' : 'Log Complaint'}</Button></div>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* ── Tenancy Dialog ────────────────────────────────────────────────────── */}
-      <Dialog open={showTenancy} onOpenChange={o => !o && (setShowTenancy(false), setEditTenancy(null))}>
+      {/* ── Tenancy Dialog ────────────────────────────────────────────────────────── */}
+      <Dialog open={showTenancy} onOpenChange={o => !o && setShowTenancy(false)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{editTenancy ? 'Edit Tenancy' : 'New Tenancy'}</DialogTitle></DialogHeader>
           <form onSubmit={submitTenancy} className="space-y-4 pt-2">
+            {tenancyErr && <ErrBanner msg={tenancyErr} />}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Type</Label>
                 <Select value={tenancyForm.tenancyType} onValueChange={v => setTenancyForm(p => ({ ...p, tenancyType: v }))}>
@@ -746,15 +869,15 @@ export default function PropertyDetailPage() {
               <div className="space-y-1.5"><Label>Rent pcm (£) *</Label><Input type="number" min="0" value={tenancyForm.rentPcm} onChange={e => setTenancyForm(p => ({ ...p, rentPcm: e.target.value }))} required /></div>
               <div className="space-y-1.5"><Label>Deposit (£)</Label><Input type="number" min="0" value={tenancyForm.depositAmount} onChange={e => setTenancyForm(p => ({ ...p, depositAmount: e.target.value }))} /></div>
               <div className="space-y-1.5"><Label>Deposit scheme</Label>
-                <Select value={tenancyForm.depositScheme} onValueChange={v => setTenancyForm(p => ({ ...p, depositScheme: v }))}>
+                <Select value={tenancyForm.depositScheme || '_none'} onValueChange={v => setTenancyForm(p => ({ ...p, depositScheme: v === '_none' ? '' : v }))}>
                   <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent><SelectItem value="DPS">DPS</SelectItem><SelectItem value="MyDeposits">MyDeposits</SelectItem><SelectItem value="TDS">TDS</SelectItem></SelectContent>
+                  <SelectContent><SelectItem value="_none">None</SelectItem><SelectItem value="DPS">DPS</SelectItem><SelectItem value="MyDeposits">MyDeposits</SelectItem><SelectItem value="TDS">TDS</SelectItem></SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5"><Label>Deposit ref</Label><Input value={tenancyForm.depositRef} onChange={e => setTenancyForm(p => ({ ...p, depositRef: e.target.value }))} placeholder="DPS123456" /></div>
             </div>
             <div className="space-y-1.5"><Label>Notes</Label><Input value={tenancyForm.notes} onChange={e => setTenancyForm(p => ({ ...p, notes: e.target.value }))} /></div>
-            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowTenancy(false)}>Cancel</Button><Button type="submit">{editTenancy ? 'Save' : 'Create Tenancy'}</Button></div>
+            <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setShowTenancy(false)}>Cancel</Button><Button type="submit" disabled={createTenancy.isPending || updateTenancy.isPending}>{editTenancy ? 'Save' : 'Create Tenancy'}</Button></div>
           </form>
         </DialogContent>
       </Dialog>
