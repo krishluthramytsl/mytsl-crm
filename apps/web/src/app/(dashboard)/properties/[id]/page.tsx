@@ -16,6 +16,7 @@ import {
   useCreateMaintenance, useUpdateMaintenance, useDeleteMaintenance,
   useCreateComplaint, useUpdateComplaint, useDeleteComplaint,
 } from '@/hooks/useProperties';
+import { toast } from 'sonner';
 import {
   ArrowLeft, Building2, MapPin, BedDouble, Bath, Pencil, Trash2,
   Plus, Calendar, AlertTriangle, Wrench, MessageSquare, Shield,
@@ -41,9 +42,6 @@ function fmtDateTime(d?: string | null) {
 function daysUntil(d?: string | null) {
   if (!d) return null;
   return Math.ceil((new Date(d).getTime() - Date.now()) / 86400000);
-}
-function apiErrMsg(err: any) {
-  return err?.response?.data?.error ?? err?.message ?? 'Something went wrong';
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -87,11 +85,6 @@ const VIEWING_STATUS_LABEL: Record<string, string> = {
 };
 const MAINT_CATEGORIES = ['Plumbing','Electrical','Heating','Roofing','Structural','Damp','Pest Control','Locks & Security','Appliances','Decoration','Garden','Other'];
 const COMPLAINT_CATEGORIES = ['Noise','Damp & Mould','Repairs Overdue','Rent Dispute','Neighbour Dispute','Anti-Social Behaviour','Property Condition','Agent Conduct','Other'];
-
-// Small reusable error banner
-function ErrBanner({ msg }: { msg: string }) {
-  return <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2">{msg}</p>;
-}
 
 // Compliance row sub-component
 function ComplianceRow({ item, onEdit, onDelete }: { item: any; onEdit: () => void; onDelete: () => void }) {
@@ -147,7 +140,6 @@ export default function PropertyDetailPage() {
   const deleteProp = useDeleteProperty();
 
   const [showEditProp, setShowEditProp] = useState(false);
-  const [editPropErr, setEditPropErr] = useState('');
   const [editForm, setEditForm] = useState<any>({});
 
   // Viewing
@@ -156,14 +148,12 @@ export default function PropertyDetailPage() {
   const deleteViewing = useDeleteViewing(id);
   const [showViewing, setShowViewing] = useState(false);
   const [editViewing, setEditViewing] = useState<any>(null);
-  const [viewingErr, setViewingErr] = useState('');
   const [viewingForm, setViewingForm] = useState({ scheduledAt: '', durationMins: '30', status: 'scheduled', notes: '', feedback: '' });
 
   // Compliance
   const upsertCompliance = useUpsertCompliance(id);
   const deleteCompliance = useDeleteCompliance(id);
   const [showCompliance, setShowCompliance] = useState(false);
-  const [complianceErr, setComplianceErr] = useState('');
   const [complianceForm, setComplianceForm] = useState<any>({ type: 'gas_safety', status: 'valid', certNumber: '', issuedAt: '', expiresAt: '', contractor: '', contractorPhone: '', cost: '', notes: '' });
 
   // Maintenance
@@ -172,7 +162,6 @@ export default function PropertyDetailPage() {
   const deleteMaintenance = useDeleteMaintenance();
   const [showMaint, setShowMaint] = useState(false);
   const [editMaint, setEditMaint] = useState<any>(null);
-  const [maintErr, setMaintErr] = useState('');
   const [maintForm, setMaintForm] = useState({ title: '', description: '', category: '', priority: 'medium', status: 'reported', contractor: '', contractorPhone: '', estimatedCost: '', scheduledDate: '', notes: '' });
 
   // Complaint
@@ -181,7 +170,6 @@ export default function PropertyDetailPage() {
   const deleteComplaint = useDeleteComplaint();
   const [showComplaint, setShowComplaint] = useState(false);
   const [editComplaint, setEditComplaint] = useState<any>(null);
-  const [complaintErr, setComplaintErr] = useState('');
   const [complaintForm, setComplaintForm] = useState({ title: '', description: '', category: '', priority: 'medium', status: 'open', targetResolutionDate: '', notes: '' });
 
   // Tenancy
@@ -190,7 +178,6 @@ export default function PropertyDetailPage() {
   const deleteTenancy = useDeleteTenancy(id);
   const [showTenancy, setShowTenancy] = useState(false);
   const [editTenancy, setEditTenancy] = useState<any>(null);
-  const [tenancyErr, setTenancyErr] = useState('');
   const [tenancyForm, setTenancyForm] = useState({ tenancyType: 'AST', startDate: '', endDate: '', rentPcm: '', depositAmount: '', depositScheme: '', depositRef: '', status: 'active', notes: '' });
 
   if (isLoading) return <div className="p-8 text-center text-muted-foreground">Loading property...</div>;
@@ -213,7 +200,6 @@ export default function PropertyDetailPage() {
 
   // ── Edit property ───────────────────────────────────────────────────────────
   function openEditProp() {
-    setEditPropErr('');
     setEditForm({
       addressLine1: property.addressLine1, addressLine2: property.addressLine2 ?? '',
       city: property.city, county: property.county ?? '', postcode: property.postcode,
@@ -232,14 +218,14 @@ export default function PropertyDetailPage() {
 
   async function handleUpdateProp(e: React.FormEvent) {
     e.preventDefault();
-    setEditPropErr('');
     try {
       const payload: any = { ...editForm };
       ['bedrooms','bathrooms','receptionRooms','yearBuilt'].forEach(k => { if (payload[k]) payload[k] = parseInt(payload[k]); else delete payload[k]; });
       ['floorAreaSqft','askingPrice','rentPcm','serviceCharge','groundRent'].forEach(k => { if (payload[k]) payload[k] = parseFloat(payload[k]); else delete payload[k]; });
       await updateProp.mutateAsync({ id, ...payload });
+      toast.success('Property updated');
       setShowEditProp(false);
-    } catch (err) { setEditPropErr(apiErrMsg(err)); }
+    } catch { /* global MutationCache shows toast */ }
   }
 
   async function handleDeleteProp() {
@@ -250,28 +236,27 @@ export default function PropertyDetailPage() {
 
   // ── Viewing ─────────────────────────────────────────────────────────────────
   function openNewViewing() {
-    setEditViewing(null); setViewingErr('');
+    setEditViewing(null);
     setViewingForm({ scheduledAt: '', durationMins: '30', status: 'scheduled', notes: '', feedback: '' });
     setShowViewing(true);
   }
   function openEditViewingDialog(v: any) {
-    setEditViewing(v); setViewingErr('');
+    setEditViewing(v);
     setViewingForm({ scheduledAt: v.scheduledAt.slice(0,16), durationMins: String(v.durationMins), status: v.status, notes: v.notes ?? '', feedback: v.feedback ?? '' });
     setShowViewing(true);
   }
   async function submitViewing(e: React.FormEvent) {
-    e.preventDefault(); setViewingErr('');
+    e.preventDefault();
     try {
       const body = { ...viewingForm, durationMins: parseInt(viewingForm.durationMins) };
-      if (editViewing) await updateViewing.mutateAsync({ id: editViewing.id, ...body });
-      else await createViewing.mutateAsync(body);
+      if (editViewing) { await updateViewing.mutateAsync({ id: editViewing.id, ...body }); toast.success('Viewing updated'); }
+      else { await createViewing.mutateAsync(body); toast.success('Viewing scheduled'); }
       setShowViewing(false);
-    } catch (err) { setViewingErr(apiErrMsg(err)); }
+    } catch { /* global MutationCache shows toast */ }
   }
 
   // ── Compliance ──────────────────────────────────────────────────────────────
   function openComplianceDialog(c?: any) {
-    setComplianceErr('');
     setComplianceForm(c ? {
       type: c.type, status: c.status, certNumber: c.certNumber ?? '', issuedAt: c.issuedAt?.slice(0,10) ?? '',
       expiresAt: c.expiresAt?.slice(0,10) ?? '', contractor: c.contractor ?? '',
@@ -280,81 +265,82 @@ export default function PropertyDetailPage() {
     setShowCompliance(true);
   }
   async function submitCompliance(e: React.FormEvent) {
-    e.preventDefault(); setComplianceErr('');
+    e.preventDefault();
     try {
       const body: any = { ...complianceForm };
       if (body.cost) body.cost = parseFloat(body.cost);
       await upsertCompliance.mutateAsync(body);
+      toast.success('Compliance record saved');
       setShowCompliance(false);
-    } catch (err) { setComplianceErr(apiErrMsg(err)); }
+    } catch { /* global MutationCache shows toast */ }
   }
 
   // ── Maintenance ─────────────────────────────────────────────────────────────
   function openNewMaint() {
-    setEditMaint(null); setMaintErr('');
+    setEditMaint(null);
     setMaintForm({ title: '', description: '', category: '', priority: 'medium', status: 'reported', contractor: '', contractorPhone: '', estimatedCost: '', scheduledDate: '', notes: '' });
     setShowMaint(true);
   }
   function openEditMaintDialog(m: any) {
-    setEditMaint(m); setMaintErr('');
+    setEditMaint(m);
     setMaintForm({ title: m.title, description: m.description ?? '', category: m.category ?? '', priority: m.priority, status: m.status, contractor: m.contractor ?? '', contractorPhone: m.contractorPhone ?? '', estimatedCost: m.estimatedCost ? String(m.estimatedCost) : '', scheduledDate: m.scheduledDate?.slice(0,10) ?? '', notes: m.notes ?? '' });
     setShowMaint(true);
   }
   async function submitMaintenance(e: React.FormEvent) {
-    e.preventDefault(); setMaintErr('');
+    e.preventDefault();
     try {
       const body: any = { ...maintForm, propertyId: id };
       if (body.estimatedCost) body.estimatedCost = parseFloat(body.estimatedCost); else delete body.estimatedCost;
       if (!body.scheduledDate) delete body.scheduledDate;
-      if (editMaint) await updateMaintenance.mutateAsync({ id: editMaint.id, ...body });
-      else await createMaintenance.mutateAsync(body);
+      if (editMaint) { await updateMaintenance.mutateAsync({ id: editMaint.id, ...body }); toast.success('Issue updated'); }
+      else { await createMaintenance.mutateAsync(body); toast.success('Maintenance issue logged'); }
       setShowMaint(false);
-    } catch (err) { setMaintErr(apiErrMsg(err)); }
+    } catch { /* global MutationCache shows toast */ }
   }
 
   // ── Complaint ───────────────────────────────────────────────────────────────
   function openNewComplaint() {
-    setEditComplaint(null); setComplaintErr('');
+    setEditComplaint(null);
     setComplaintForm({ title: '', description: '', category: '', priority: 'medium', status: 'open', targetResolutionDate: '', notes: '' });
     setShowComplaint(true);
   }
   function openEditComplaintDialog(c: any) {
-    setEditComplaint(c); setComplaintErr('');
+    setEditComplaint(c);
     setComplaintForm({ title: c.title, description: c.description ?? '', category: c.category ?? '', priority: c.priority, status: c.status, targetResolutionDate: c.targetResolutionDate?.slice(0,10) ?? '', notes: c.notes ?? '' });
     setShowComplaint(true);
   }
   async function submitComplaint(e: React.FormEvent) {
-    e.preventDefault(); setComplaintErr('');
+    e.preventDefault();
     try {
       const body: any = { ...complaintForm, propertyId: id };
-      if (editComplaint) await updateComplaint.mutateAsync({ id: editComplaint.id, ...body });
-      else await createComplaint.mutateAsync(body);
+      if (editComplaint) { await updateComplaint.mutateAsync({ id: editComplaint.id, ...body }); toast.success('Complaint updated'); }
+      else { await createComplaint.mutateAsync(body); toast.success('Complaint logged'); }
       setShowComplaint(false);
-    } catch (err) { setComplaintErr(apiErrMsg(err)); }
+    } catch { /* global MutationCache shows toast */ }
   }
 
   // ── Tenancy ─────────────────────────────────────────────────────────────────
   function openNewTenancy() {
-    setEditTenancy(null); setTenancyErr('');
+    setEditTenancy(null);
     setTenancyForm({ tenancyType: 'AST', startDate: '', endDate: '', rentPcm: '', depositAmount: '', depositScheme: '', depositRef: '', status: 'active', notes: '' });
     setShowTenancy(true);
   }
   function openEditTenancyDialog(t: any) {
-    setEditTenancy(t); setTenancyErr('');
+    setEditTenancy(t);
     setTenancyForm({ tenancyType: t.tenancyType, startDate: t.startDate.slice(0,10), endDate: t.endDate?.slice(0,10) ?? '', rentPcm: String(t.rentPcm), depositAmount: t.depositAmount ? String(t.depositAmount) : '', depositScheme: t.depositScheme ?? '', depositRef: t.depositRef ?? '', status: t.status, notes: t.notes ?? '' });
     setShowTenancy(true);
   }
   async function submitTenancy(e: React.FormEvent) {
-    e.preventDefault(); setTenancyErr('');
+    e.preventDefault();
     try {
       const body: any = { ...tenancyForm };
       if (body.rentPcm) body.rentPcm = parseFloat(body.rentPcm); else delete body.rentPcm;
       if (body.depositAmount) body.depositAmount = parseFloat(body.depositAmount); else delete body.depositAmount;
       if (!body.endDate) delete body.endDate;
-      if (editTenancy) await updateTenancy.mutateAsync({ id: editTenancy.id, ...body });
-      else await createTenancy.mutateAsync(body);
+      if (editTenancy) { await updateTenancy.mutateAsync({ id: editTenancy.id, ...body }); toast.success('Tenancy updated'); }
+      else { await createTenancy.mutateAsync(body); toast.success('Tenancy created'); }
       setShowTenancy(false);
-    } catch (err) { setTenancyErr(apiErrMsg(err)); }
+    } catch { /* global MutationCache shows toast */ }
   }
 
   return (
@@ -691,7 +677,6 @@ export default function PropertyDetailPage() {
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit Property</DialogTitle></DialogHeader>
           <form onSubmit={handleUpdateProp} className="space-y-4 pt-2">
-            {editPropErr && <ErrBanner msg={editPropErr} />}
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2 space-y-1.5"><Label>Address line 1 *</Label><Input value={editForm.addressLine1 ?? ''} onChange={e => setEditForm((p: any) => ({ ...p, addressLine1: e.target.value }))} required /></div>
               <div className="space-y-1.5"><Label>Address line 2</Label><Input value={editForm.addressLine2 ?? ''} onChange={e => setEditForm((p: any) => ({ ...p, addressLine2: e.target.value }))} /></div>
@@ -722,7 +707,6 @@ export default function PropertyDetailPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{editViewing ? 'Edit Viewing' : 'Schedule Viewing'}</DialogTitle></DialogHeader>
           <form onSubmit={submitViewing} className="space-y-4 pt-2">
-            {viewingErr && <ErrBanner msg={viewingErr} />}
             <div className="space-y-1.5"><Label>Date & time *</Label><Input type="datetime-local" value={viewingForm.scheduledAt} onChange={e => setViewingForm(p => ({ ...p, scheduledAt: e.target.value }))} required /></div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Duration (mins)</Label><Input type="number" min="15" step="15" value={viewingForm.durationMins} onChange={e => setViewingForm(p => ({ ...p, durationMins: e.target.value }))} /></div>
@@ -745,7 +729,6 @@ export default function PropertyDetailPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Add / Update Compliance Certificate</DialogTitle></DialogHeader>
           <form onSubmit={submitCompliance} className="space-y-4 pt-2">
-            {complianceErr && <ErrBanner msg={complianceErr} />}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Certificate type *</Label>
                 <Select value={complianceForm.type} onValueChange={v => setComplianceForm((p: any) => ({ ...p, type: v }))}>
@@ -779,7 +762,6 @@ export default function PropertyDetailPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{editMaint ? 'Edit Issue' : 'Log Maintenance Issue'}</DialogTitle></DialogHeader>
           <form onSubmit={submitMaintenance} className="space-y-4 pt-2">
-            {maintErr && <ErrBanner msg={maintErr} />}
             <div className="space-y-1.5"><Label>Title *</Label><Input value={maintForm.title} onChange={e => setMaintForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Boiler not working" required /></div>
             <div className="space-y-1.5"><Label>Description</Label><textarea className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none" rows={2} value={maintForm.description} onChange={e => setMaintForm(p => ({ ...p, description: e.target.value }))} /></div>
             <div className="grid grid-cols-2 gap-3">
@@ -816,7 +798,6 @@ export default function PropertyDetailPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{editComplaint ? 'Edit Complaint' : 'Log Complaint'}</DialogTitle></DialogHeader>
           <form onSubmit={submitComplaint} className="space-y-4 pt-2">
-            {complaintErr && <ErrBanner msg={complaintErr} />}
             <div className="space-y-1.5"><Label>Title *</Label><Input value={complaintForm.title} onChange={e => setComplaintForm(p => ({ ...p, title: e.target.value }))} placeholder="e.g. Noise from neighbours" required /></div>
             <div className="space-y-1.5"><Label>Description</Label><textarea className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none" rows={2} value={complaintForm.description} onChange={e => setComplaintForm(p => ({ ...p, description: e.target.value }))} /></div>
             <div className="grid grid-cols-2 gap-3">
@@ -850,7 +831,6 @@ export default function PropertyDetailPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{editTenancy ? 'Edit Tenancy' : 'New Tenancy'}</DialogTitle></DialogHeader>
           <form onSubmit={submitTenancy} className="space-y-4 pt-2">
-            {tenancyErr && <ErrBanner msg={tenancyErr} />}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Type</Label>
                 <Select value={tenancyForm.tenancyType} onValueChange={v => setTenancyForm(p => ({ ...p, tenancyType: v }))}>

@@ -12,9 +12,10 @@ import { useProperties, usePropertyStats, useCreateProperty } from '@/hooks/useP
 import { useDebounce } from '@/hooks/useDebounce';
 import {
   Building2, Plus, Search, X, Home, MapPin, BedDouble,
-  Bath, AlertTriangle, Wrench, MessageSquare, Calendar,
+  Bath, Wrench, MessageSquare, Calendar,
   ChevronRight, Star,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 const STATUS_LABEL: Record<string, string> = {
   available: 'Available', under_offer: 'Under Offer', sstc: 'SSTC',
@@ -97,10 +98,13 @@ export default function PropertiesPage() {
       if (payload.rentPcm) payload.rentPcm = parseFloat(payload.rentPcm);
       ['bedrooms','bathrooms','receptionRooms','floorAreaSqft','yearBuilt','askingPrice','rentPcm'].forEach(k => { if (!payload[k]) delete payload[k]; });
       const p = await createProperty.mutateAsync(payload);
+      toast.success('Property created successfully');
       setShowCreate(false);
       setForm(INITIAL_FORM);
       router.push(`/properties/${p.id}`);
-    } catch {}
+    } catch {
+      // global MutationCache.onError shows the toast automatically
+    }
   }
 
   return (
