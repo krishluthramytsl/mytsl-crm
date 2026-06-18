@@ -130,6 +130,8 @@ model Tenant {
   propertyMaintenance PropertyMaintenance[]
   propertyComplaints  PropertyComplaint[]
   tenancies           Tenancy[]
+  attendances         Attendance[]
+  leaves              Leave[]
 
   @@map("tenants")
 }
@@ -159,6 +161,10 @@ model User {
   attachments     Attachment[]     @relation("UploadedAttachments")
   goals           Goal[]
   voiceCalls      VoiceCall[]
+  attendances       Attendance[]   @relation("UserAttendance")
+  markedAttendances Attendance[]   @relation("MarkedAttendance")
+  leaves            Leave[]        @relation("UserLeaves")
+  approvedLeaves    Leave[]        @relation("ApprovedLeaves")
 
   @@unique([email, tenantId])
   @@index([email])
@@ -1213,6 +1219,95 @@ model Tenancy {
   @@index([leadId])
   @@index([status])
   @@map("tenancies")
+}
+
+// ─── Attendance ───────────────────────────────────────────────────────────────
+
+enum AttendanceStatus {
+  present
+  absent
+  late
+  half_day
+  work_from_home
+  on_leave
+}
+
+enum LeaveType {
+  annual
+  sick
+  casual
+  unpaid
+  maternity
+  paternity
+  comp_off
+  emergency
+}
+
+enum LeaveStatus {
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+model Attendance {
+  id         String           @id @default(cuid())
+  tenantId   String
+  userId     String
+  date       DateTime         @db.Date
+
+  checkIn    DateTime?
+  checkOut   DateTime?
+  status     AttendanceStatus @default(present)
+
+  workHours  Float?
+  breakMins  Int              @default(0)
+  isLate     Boolean          @default(false)
+  lateByMins Int?
+
+  location   String?
+  notes      String?
+  markedById String?
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User   @relation("UserAttendance", fields: [userId], references: [id], onDelete: Cascade)
+  markedBy  User?  @relation("MarkedAttendance", fields: [markedById], references: [id])
+
+  @@unique([tenantId, userId, date])
+  @@index([tenantId])
+  @@index([userId])
+  @@index([date])
+  @@map("attendance")
+}
+
+model Leave {
+  id              String      @id @default(cuid())
+  tenantId        String
+  userId          String
+  type            LeaveType
+  startDate       DateTime    @db.Date
+  endDate         DateTime    @db.Date
+  days            Float       @default(1)
+  status          LeaveStatus @default(pending)
+  reason          String?
+  approvedById    String?
+  approvedAt      DateTime?
+  rejectionReason String?
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user       User   @relation("UserLeaves", fields: [userId], references: [id], onDelete: Cascade)
+  approvedBy User?  @relation("ApprovedLeaves", fields: [approvedById], references: [id])
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([status])
+  @@map("leaves")
 }
 
 // ─── Goal ─────────────────────────────────────────────────────────────────────

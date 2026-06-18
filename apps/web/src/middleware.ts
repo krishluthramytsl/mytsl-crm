@@ -45,5 +45,6 @@ export const config = {
     '/companies/:path*',
     '/contacts/:path*',
     '/admin/:path*',
+    '/attendance/:path*',
   ],
 };

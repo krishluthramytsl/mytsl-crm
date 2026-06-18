@@ -44,6 +44,7 @@ import productsRoutes from './modules/products/products.routes';
 import goalsRoutes from './modules/goals/goals.routes';
 import voiceRoutes from './modules/voice/vapi.routes';
 import whatsappRoutes from './modules/whatsapp/whatsapp.routes';
+import attendanceRoutes from './modules/attendance/attendance.routes';
 
 const app = express();
 const PORT = parseInt(process.env['PORT'] ?? '4000', 10);
@@ -105,6 +106,7 @@ app.use('/api/v1/products', productsRoutes);
 app.use('/api/v1/goals', goalsRoutes);
 app.use('/api/v1/voice', voiceRoutes);
 app.use('/api/v1/whatsapp', whatsappRoutes);
+app.use('/api/v1/attendance', attendanceRoutes);
 
 // Widget chat (public — no auth)
 app.post('/api/v1/widget/:tenantId/chat', async (req, res) => {
