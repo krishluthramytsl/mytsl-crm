@@ -610,7 +610,7 @@ function IntegrationsTab() {
           <p className="text-sm font-semibold text-foreground">Outbound webhooks</p>
         </div>
         <p className="text-xs text-muted-foreground">
-          BD CRM will POST a signed JSON payload to your URL on the selected events. Verify using the <code className="bg-muted rounded px-1 text-xs">X-BD-Signature</code> header (HMAC-SHA256).
+          My-TSL CRM will POST a signed JSON payload to your URL on the selected events. Verify using the <code className="bg-muted rounded px-1 text-xs">X-MYTSL-Signature</code> header (HMAC-SHA256).
         </p>
         {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : (
           <form onSubmit={handleSave} className="space-y-4">

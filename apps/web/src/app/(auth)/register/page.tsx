@@ -37,7 +37,7 @@ export default function RegisterPage() {
       <div className="w-full max-w-sm space-y-6 p-8 bg-card rounded-xl border border-border shadow-sm">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-foreground">Get started</h1>
-          <p className="text-sm text-muted-foreground">Create your BD CRM workspace</p>
+          <p className="text-sm text-muted-foreground">Create your My-TSL CRM workspace</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

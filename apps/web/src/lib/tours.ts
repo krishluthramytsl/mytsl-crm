@@ -70,7 +70,7 @@ export const TOURS: Record<TourPage, DriveStep[]> = {
       element: '#tour-import-leads',
       popover: {
         title: '📥 Bulk import',
-        description: 'Upload a CSV or Excel file. BD CRM auto-detects your columns and maps them to the right fields. You can import thousands of leads in seconds.',
+        description: 'Upload a CSV or Excel file. My-TSL CRM auto-detects your columns and maps them to the right fields. You can import thousands of leads in seconds.',
         side: 'bottom',
       },
     },
@@ -199,7 +199,7 @@ export const TOURS: Record<TourPage, DriveStep[]> = {
       element: '#tour-history-tab',
       popover: {
         title: '📊 Send history',
-        description: 'Every email sent through BD CRM appears here with its status. Green "Opened" and "Clicked" badges appear when a lead interacts with your email.',
+        description: 'Every email sent through My-TSL CRM appears here with its status. Green "Opened" and "Clicked" badges appear when a lead interacts with your email.',
         side: 'bottom',
       },
     },
@@ -218,7 +218,7 @@ export const TOURS: Record<TourPage, DriveStep[]> = {
       element: '#tour-ai-writer-tab',
       popover: {
         title: '📧 Email finder',
-        description: 'Enter a person\'s first name, last name, and company domain. BD CRM tries 6 email patterns and SMTP-verifies the result before returning it.',
+        description: 'Enter a person\'s first name, last name, and company domain. My-TSL CRM tries 6 email patterns and SMTP-verifies the result before returning it.',
         side: 'bottom',
       },
     },

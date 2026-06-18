@@ -71,7 +71,7 @@ async function sendWithSmtp(config: NonNullable<ReturnType<typeof smtpConfig>>, 
     to: recipient.email,
     subject: encodeHeader(body.subject),
     text: personalizedBody(body.body, recipient),
-    attachments: body.attachCsv === false ? [] : [{ filename: 'bd-crm-leads.csv', content: leadsToCsv(body.leads), contentType: 'text/csv' }],
+    attachments: body.attachCsv === false ? [] : [{ filename: 'mytsl-crm-leads.csv', content: leadsToCsv(body.leads), contentType: 'text/csv' }],
   });
 }
 

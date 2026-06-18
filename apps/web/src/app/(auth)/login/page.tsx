@@ -34,7 +34,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm space-y-6 p-8 bg-card rounded-xl border border-border shadow-sm">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-foreground">Sign in</h1>
-          <p className="text-sm text-muted-foreground">Enter your credentials to access BD CRM</p>
+          <p className="text-sm text-muted-foreground">Enter your credentials to access My-TSL CRM</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

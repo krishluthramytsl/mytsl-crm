@@ -135,7 +135,7 @@ export default function WidgetPage() {
             </svg>
           </button>
         </div>
-        <p className="text-center text-[10px] text-gray-400 mt-2">Powered by BD CRM</p>
+        <p className="text-center text-[10px] text-gray-400 mt-2">Powered by My-TSL CRM</p>
       </div>
 
       <style>{`

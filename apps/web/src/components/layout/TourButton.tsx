@@ -65,7 +65,7 @@ export function WelcomeModal() {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Sparkles className="h-5 w-5 text-primary" />
-            Welcome to BD CRM 👋
+            Welcome to My-TSL CRM 👋
           </DialogTitle>
         </DialogHeader>
 

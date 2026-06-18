@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
-  title: { default: 'BD CRM', template: '%s | BD CRM' },
-  description: 'Business Development CRM — Close more deals faster',
+  title: { default: 'My-TSL CRM', template: '%s | My-TSL CRM' },
+  description: 'My-TSL CRM — Close more deals faster',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

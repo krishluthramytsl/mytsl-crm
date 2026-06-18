@@ -99,7 +99,7 @@ export default function PublicFormPage() {
           </Button>
         </form>
 
-        <p className="text-xs text-center text-muted-foreground">Powered by BD CRM</p>
+        <p className="text-xs text-center text-muted-foreground">Powered by My-TSL CRM</p>
       </div>
     </div>
   );

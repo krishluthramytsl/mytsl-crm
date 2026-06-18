@@ -66,7 +66,7 @@ export function Sidebar() {
         {tenant?.logoUrl ? (
           <img src={tenant.logoUrl} alt={tenant.name} className="h-7 max-w-[140px] object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
         ) : (
-          <span className="text-lg font-bold text-sidebar-foreground tracking-tight">{tenant?.name ?? 'BD CRM'}</span>
+          <span className="text-lg font-bold text-sidebar-foreground tracking-tight">{tenant?.name ?? 'My-TSL CRM'}</span>
         )}
       </div>
 

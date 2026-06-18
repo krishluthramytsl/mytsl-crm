@@ -47,24 +47,24 @@ function downloadBlob(blob: Blob, fileName: string) {
 }
 
 async function exportLeads(leads: Lead[], format: 'csv' | 'xlsx') {
-  downloadBlob(await getExportBlob(leads, format), `bd-crm-leads.${format}`);
+  downloadBlob(await getExportBlob(leads, format), `mytsl-crm-leads.${format}`);
 }
 
 const emailTemplates: Record<EmailTemplateKey, { label: string; subject: string; body: string }> = {
   welcome: {
     label: 'Welcome Email',
     subject: 'Welcome — we look forward to working with you',
-    body: ['Dear [Client Name],', '', 'Thank you for your interest. We look forward to assisting you.', '', 'Kind regards,', 'BD CRM Team'].join('\n'),
+    body: ['Dear [Client Name],', '', 'Thank you for your interest. We look forward to assisting you.', '', 'Kind regards,', 'My-TSL CRM Team'].join('\n'),
   },
   followup: {
     label: 'Follow-up Email',
     subject: 'Following up on your enquiry',
-    body: ['Dear [Client Name],', '', 'I hope you are well. I am following up regarding your enquiry. Please let us know a convenient time to connect.', '', 'Kind regards,', 'BD CRM Team'].join('\n'),
+    body: ['Dear [Client Name],', '', 'I hope you are well. I am following up regarding your enquiry. Please let us know a convenient time to connect.', '', 'Kind regards,', 'My-TSL CRM Team'].join('\n'),
   },
   leads: {
     label: 'Lead Export Email',
-    subject: 'BD CRM leads export',
-    body: ['Hello,', '', 'Please find attached the latest leads export generated from BD CRM Lead Intelligence.', '', 'Kind regards,', 'BD CRM Team'].join('\n'),
+    subject: 'My-TSL CRM leads export',
+    body: ['Hello,', '', 'Please find attached the latest leads export generated from My-TSL CRM Lead Intelligence.', '', 'Kind regards,', 'My-TSL CRM Team'].join('\n'),
   },
 };
 
@@ -715,7 +715,7 @@ export default function LeadIntelligencePage() {
               </div>
               <textarea value={emailBody} onChange={(e) => setEmailBody(e.target.value)} className="h-40 w-full resize-y rounded-lg border border-input bg-background p-4 text-sm font-medium leading-6 text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
               <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                {emailBulk ? 'Attachment: none for bulk welcome emails' : `Attachment: bd-crm-leads.csv (${filteredLeads.length} rows)`}
+                {emailBulk ? 'Attachment: none for bulk welcome emails' : `Attachment: mytsl-crm-leads.csv (${filteredLeads.length} rows)`}
               </div>
               {emailStatus && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-900/40">{emailStatus}</div>}
               {emailError && <div className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm font-medium text-destructive">{emailError}</div>}

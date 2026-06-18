@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
     return new Response(leadsToExcelXml(safeLeads), {
       headers: {
         'Content-Type': 'application/vnd.ms-excel; charset=utf-8',
-        'Content-Disposition': 'attachment; filename=bd-crm-leads.xlsx',
+        'Content-Disposition': 'attachment; filename=mytsl-crm-leads.xlsx',
       },
     });
   }
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   return new Response(leadsToCsv(safeLeads), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename=bd-crm-leads.csv',
+      'Content-Disposition': 'attachment; filename=mytsl-crm-leads.csv',
     },
   });
 }
