@@ -331,7 +331,7 @@ export default function TasksPage() {
       </Dialog>
 
       {/* Create task dialog */}
-      <Dialog open={showCreate} onOpenChange={(o) => !o && setShowCreate(false)}>
+      <Dialog open={showCreate} onOpenChange={(o) => !o && setShowCreate(false)} modal={false}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Add Task</DialogTitle></DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4 pt-2">

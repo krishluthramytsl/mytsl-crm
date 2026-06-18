@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { requireAuth } from '../../middleware/auth';
+import { authenticate } from '../../middleware/auth';
 import * as svc from './attendance.service';
 
 const router = Router();
@@ -7,7 +7,7 @@ const router = Router();
 const wrap = (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) =>
   (req: Request, res: Response, next: NextFunction) => fn(req, res, next).catch(next);
 
-router.use(requireAuth);
+router.use(authenticate);
 
 // ── Attendance Routes ─────────────────────────────────────────────────────────
 
