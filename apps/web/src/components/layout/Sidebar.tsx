@@ -91,46 +91,6 @@ export function Sidebar() {
           );
         })}
 
-        {/* Properties group with sub-menu */}
-        <div>
-          <button
-            onClick={() => setPropertiesOpen((v) => !v)}
-            className={cn(
-              'w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
-              isPropertiesActive
-                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
-            )}
-          >
-            <Building2 className="h-4 w-4 flex-shrink-0" />
-            <span className="flex-1 text-left">Properties</span>
-            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', propertiesOpen && 'rotate-180')} />
-          </button>
-
-          {propertiesOpen && (
-            <div className="mt-0.5 ml-3 pl-3 border-l border-sidebar-border space-y-0.5">
-              {propertiesSubItems.map(({ href, label, icon: Icon }) => {
-                const active = href === '/properties' ? pathname === '/properties' : pathname.startsWith(href);
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    className={cn(
-                      'flex items-center gap-3 px-3 py-1.5 rounded-md text-sm transition-colors',
-                      active
-                        ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
-                        : 'text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5 flex-shrink-0" />
-                    {label}
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
         {/* Attendance group with sub-menu */}
         <div>
           <button
@@ -151,6 +111,46 @@ export function Sidebar() {
             <div className="mt-0.5 ml-3 pl-3 border-l border-sidebar-border space-y-0.5">
               {attendanceSubItems.map(({ href, label, icon: Icon }) => {
                 const active = href === '/attendance' ? pathname === '/attendance' : pathname.startsWith(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={cn(
+                      'flex items-center gap-3 px-3 py-1.5 rounded-md text-sm transition-colors',
+                      active
+                        ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
+                        : 'text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5 flex-shrink-0" />
+                    {label}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Properties group with sub-menu */}
+        <div>
+          <button
+            onClick={() => setPropertiesOpen((v) => !v)}
+            className={cn(
+              'w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+              isPropertiesActive
+                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
+            )}
+          >
+            <Building2 className="h-4 w-4 flex-shrink-0" />
+            <span className="flex-1 text-left">Properties</span>
+            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', propertiesOpen && 'rotate-180')} />
+          </button>
+
+          {propertiesOpen && (
+            <div className="mt-0.5 ml-3 pl-3 border-l border-sidebar-border space-y-0.5">
+              {propertiesSubItems.map(({ href, label, icon: Icon }) => {
+                const active = href === '/properties' ? pathname === '/properties' : pathname.startsWith(href);
                 return (
                   <Link
                     key={href}
