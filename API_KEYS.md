@@ -190,7 +190,7 @@ pip install openai-whisper
 
 ```env
 # apps/api/.env
-GEMINI_API_KEY=AIzaSy...
+# GEMINI_API_KEY=REDACTED
 ```
 
 ---
