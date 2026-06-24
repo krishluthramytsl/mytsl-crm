@@ -52,21 +52,25 @@ function WebFinderTab() {
   const router = useRouter();
 
   // Step 1 — search
-  const [topic, setTopic]             = useState('');
+  const [topic, setTopic]                 = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [searching, setSearching]     = useState(false);
-  const [searchError, setSearchError] = useState('');
+  const [searching, setSearching]         = useState(false);
+  const [searchError, setSearchError]     = useState('');
+  const [searched, setSearched]           = useState(false);
+
+  // Manual URL paste mode
+  const [manualUrls, setManualUrls]       = useState('');
+  const [showManual, setShowManual]       = useState(false);
 
   // Step 2 — select + scrape
   const [selectedUrls, setSelectedUrls] = useState<Set<string>>(new Set());
-  const [scraping, setScraping]       = useState(false);
-  const [sessionId, setSessionId]     = useState('');
+  const [scraping, setScraping]         = useState(false);
 
   // Step 3 — staging results
-  const [staging, setStaging]         = useState<StagingResult[]>([]);
+  const [staging, setStaging]           = useState<StagingResult[]>([]);
   const [loadingStaging, setLoadingStaging] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [importing, setImporting]     = useState(false);
+  const [selectedIds, setSelectedIds]   = useState<Set<string>>(new Set());
+  const [importing, setImporting]       = useState(false);
 
   const loadStaging = useCallback(async () => {
     setLoadingStaging(true);
@@ -84,12 +88,38 @@ function WebFinderTab() {
     setSearchError('');
     setSearchResults([]);
     setSelectedUrls(new Set());
+    setSearched(false);
     try {
       const { data } = await api.post('/scraper/web/search', { query: topic, maxResults: 15 });
       setSearchResults(data.results ?? []);
+      setSearched(true);
+      if ((data.results ?? []).length === 0) {
+        setShowManual(true); // auto-open manual paste if no results
+      }
     } catch (err: any) {
       setSearchError(err.response?.data?.error ?? 'Search failed');
+      setSearched(true);
+      setShowManual(true);
     } finally { setSearching(false); }
+  }
+
+  function addManualUrls() {
+    const urls = manualUrls
+      .split(/[\n,\s]+/)
+      .map(u => u.trim())
+      .filter(u => u.startsWith('http'));
+    const fakeResults: SearchResult[] = urls.map(u => ({
+      url: u,
+      title: new URL(u).hostname.replace(/^www\./, ''),
+      snippet: 'Manually added URL',
+      domain: new URL(u).hostname.replace(/^www\./, ''),
+    }));
+    setSearchResults(prev => {
+      const existing = new Set(prev.map(r => r.url));
+      return [...prev, ...fakeResults.filter(r => !existing.has(r.url))];
+    });
+    setManualUrls('');
+    setShowManual(false);
   }
 
   function toggleUrl(url: string) {
@@ -186,12 +216,46 @@ function WebFinderTab() {
             <span className="ml-1.5 hidden sm:inline">{searching ? 'Searching...' : 'Search'}</span>
           </Button>
         </div>
-        {searchError && <p className="text-sm text-destructive">{searchError}</p>}
+        {/* Error or no-results state */}
+        {searchError && (
+          <div className="rounded-lg bg-destructive/5 border border-destructive/20 px-4 py-3 text-sm text-destructive">
+            {searchError}
+          </div>
+        )}
+
+        {searched && !searching && searchResults.length === 0 && !searchError && (
+          <p className="text-sm text-muted-foreground">No results found for <strong>{topic}</strong>. DuckDuckGo may have rate-limited the server. Use manual URL paste below.</p>
+        )}
+
+        {/* Manual URL paste — always available, auto-opens on no results */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowManual(v => !v)}
+            className="text-xs text-primary underline underline-offset-2"
+          >
+            {showManual ? 'Hide' : 'Paste URLs manually instead'}
+          </button>
+          {showManual && (
+            <div className="mt-2 space-y-2">
+              <textarea
+                value={manualUrls}
+                onChange={e => setManualUrls(e.target.value)}
+                placeholder="Paste one URL per line or comma-separated&#10;https://example.com&#10;https://another.com"
+                rows={4}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+              />
+              <Button size="sm" onClick={addManualUrls} disabled={!manualUrls.trim()}>
+                Add URLs to list
+              </Button>
+            </div>
+          )}
+        </div>
 
         {searchResults.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-foreground">{searchResults.length} results — pick websites to scrape</p>
+              <p className="text-sm font-medium text-foreground">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''} — pick websites to scrape</p>
               <button
                 onClick={toggleAllUrls}
                 className="text-xs text-primary underline underline-offset-2"
@@ -228,7 +292,9 @@ function WebFinderTab() {
                       </a>
                     </div>
                     <p className="text-xs text-primary/70 truncate">{r.domain}</p>
-                    {r.snippet && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{r.snippet}</p>}
+                    {r.snippet && r.snippet !== 'Manually added URL' && (
+                      <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{r.snippet}</p>
+                    )}
                   </div>
                 </label>
               ))}

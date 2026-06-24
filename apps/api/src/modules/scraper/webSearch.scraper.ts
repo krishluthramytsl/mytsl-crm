@@ -59,36 +59,86 @@ function cleanPhones(raw: string[]): string[] {
 }
 
 // ─── DuckDuckGo HTML search (free, no API key) ────────────────────────────────
+// Uses POST to html.duckduckgo.com — more reliable than GET for server-side requests
 
-export async function searchDuckDuckGo(query: string, maxResults = 15): Promise<SearchResult[]> {
-  const { data } = await axios.get('https://html.duckduckgo.com/html/', {
-    params: { q: query, kl: 'wt-wt' },
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.9',
-      Referer: 'https://duckduckgo.com/',
-    },
-    timeout: 15_000,
-  });
+const DDG_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+  'Accept-Language': 'en-GB,en;q=0.9',
+  'Accept-Encoding': 'gzip, deflate, br',
+  'Content-Type': 'application/x-www-form-urlencoded',
+  'Origin': 'https://duckduckgo.com',
+  'Referer': 'https://duckduckgo.com/',
+  'Cache-Control': 'no-cache',
+  'Pragma': 'no-cache',
+};
 
-  const $ = cheerio.load(data);
+function parseDdgHtml(html: string, maxResults: number): SearchResult[] {
+  const $ = cheerio.load(html);
   const results: SearchResult[] = [];
 
-  // Filter out ads (.result--ad) and navigation results
-  $('.result:not(.result--ad):not(.result--more)').each((_, el) => {
-    if (results.length >= maxResults) return false;
+  // Try multiple selector strategies — DDG changes their markup occasionally
+  const selectors = [
+    '.result:not(.result--ad):not(.result--more):not(.result--news)',
+    '.results_links_deep',
+    '[data-testid="result"]',
+  ];
 
-    const anchor = $(el).find('.result__a').first();
-    const title  = anchor.text().trim();
-    const rawUrl = anchor.attr('href') ?? $(el).find('.result__url').first().attr('href') ?? '';
-    const snippet = $(el).find('.result__snippet').text().trim();
+  for (const sel of selectors) {
+    $(sel).each((_, el) => {
+      if (results.length >= maxResults) return false;
 
-    const url = cleanDdgUrl(rawUrl);
-    if (title && url && isValidUrl(url)) {
-      results.push({ title, url, snippet, domain: extractDomain(url) });
-    }
-  });
+      // Title + URL: try several anchor classes
+      const anchor =
+        $(el).find('a.result__a, a[data-testid="result-title-a"], h2 a').first();
+      const title = anchor.text().trim();
+
+      const rawUrl =
+        anchor.attr('href') ??
+        $(el).find('.result__url, [data-testid="result-extras-url-link"]').first().attr('href') ??
+        '';
+
+      const snippet =
+        $(el).find('.result__snippet, [data-testid="result-snippet"]').first().text().trim();
+
+      const url = cleanDdgUrl(rawUrl);
+      if (title && url && isValidUrl(url) && !results.find(r => r.url === url)) {
+        results.push({ title, url, snippet, domain: extractDomain(url) });
+      }
+    });
+    if (results.length > 0) break; // stop once one strategy works
+  }
+
+  return results;
+}
+
+export async function searchDuckDuckGo(query: string, maxResults = 15): Promise<SearchResult[]> {
+  const body = new URLSearchParams({ q: query, b: '', kl: 'en-gb', kp: '-2', s: '0' }).toString();
+
+  let html: string;
+  try {
+    // Prefer POST — DDG is much less likely to show CAPTCHA this way
+    const { data } = await axios.post('https://html.duckduckgo.com/html/', body, {
+      headers: DDG_HEADERS,
+      timeout: 20_000,
+    });
+    html = data as string;
+  } catch {
+    // Fallback to GET
+    const { data } = await axios.get('https://html.duckduckgo.com/html/', {
+      params: { q: query },
+      headers: { ...DDG_HEADERS, 'Content-Type': undefined },
+      timeout: 20_000,
+    });
+    html = data as string;
+  }
+
+  const results = parseDdgHtml(html, maxResults);
+
+  // If DDG blocked us, html will contain "CAPTCHA" or be near-empty
+  if (results.length === 0 && html.toLowerCase().includes('captcha')) {
+    throw new Error('DuckDuckGo rate-limited this server. Try again in a few minutes, or paste URLs manually below.');
+  }
 
   return results;
 }
