@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { prisma } from '@bd-crm/database';
 import { logger } from '../../lib/logger';
+import { logGooglePlacesCost } from '../../lib/apiCostLogger';
 
 const BASE = 'https://maps.googleapis.com/maps/api/place';
 
@@ -85,7 +86,7 @@ async function searchPlaces(keyword: string, city: string, maxResults: number): 
 export async function runGoogleMapsScrape(
   jobId: string,
   tenantId: string,
-  _userId: string,
+  userId: string,
   keyword: string,
   city: string,
   maxResults: number
@@ -95,6 +96,13 @@ export async function runGoogleMapsScrape(
   try {
     const places = await searchPlaces(keyword, city, maxResults);
     let imported = 0;
+
+    // Log estimated cost: 1 text search per page (up to 3) + 1 place details per result
+    const textSearchCalls = Math.min(3, Math.ceil(places.length / 20)) || 1;
+    await logGooglePlacesCost(tenantId, userId,
+      { textSearch: textSearchCalls, placeDetails: places.length },
+      { keyword, city, maxResults, resultsFound: places.length }
+    );
 
     for (const p of places) {
       try {

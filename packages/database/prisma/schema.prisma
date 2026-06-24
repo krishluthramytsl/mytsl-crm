@@ -132,6 +132,8 @@ model Tenant {
   tenancies           Tenancy[]
   attendances         Attendance[]
   leaves              Leave[]
+  webScrapeResults    WebScrapeResult[]
+  apiCostLogs         ApiCostLog[]
 
   @@map("tenants")
 }
@@ -341,7 +343,7 @@ model Activity {
 model Task {
   id          String       @id @default(cuid())
   tenantId    String
-  leadId      String
+  leadId      String?
   userId      String
   title       String
   description String?
@@ -352,9 +354,9 @@ model Task {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([leadId])
@@ -545,6 +547,54 @@ model ScraperJob {
 
   @@index([tenantId])
   @@map("scraper_jobs")
+}
+
+// ─── Web Scrape Result (staging before lead import) ──────────────────────────
+
+model WebScrapeResult {
+  id             String    @id @default(cuid())
+  tenantId       String
+  sessionId      String
+  topic          String
+  sourceUrl      String
+  domain         String
+  companyName    String?
+  email          String?
+  phone          String?
+  address        String?
+  description    String?
+  linkedIn       String?
+  status         String    @default("scraped")
+  errorMessage   String?
+  importedLeadId String?
+  createdAt      DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([sessionId])
+  @@map("web_scrape_results")
+}
+
+// ─── API Cost Log ─────────────────────────────────────────────────────────────
+
+model ApiCostLog {
+  id               String   @id @default(cuid())
+  tenantId         String
+  userId           String?
+  service          String   // "google_places" | "gemini" | "sendgrid" | "google_maps" | "anthropic"
+  endpoint         String   // specific route/operation that triggered the call
+  requestCount     Int      @default(1)
+  estimatedCostUsd Decimal  @db.Decimal(12, 6)
+  metadata         Json?    // extra context (keyword, city, model used, etc.)
+  createdAt        DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, createdAt])
+  @@index([service])
+  @@map("api_cost_logs")
 }
 
 // ─── Voice Call (Vapi.ai) ─────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import {
   getTenant, updateTenant, uploadLogo, logoUpload,
 } from './auth.controller';
 import { authenticate } from '../../middleware/auth';
-import { loginRateLimiter } from '../../middleware/rateLimiter';
+import { loginRateLimiter, passwordResetLimiter } from '../../middleware/rateLimiter';
 
 const router = Router();
 
@@ -19,7 +19,7 @@ router.post('/logout', logout);
 // Own profile
 router.get('/me', authenticate, me);
 router.put('/profile', authenticate, updateProfile);
-router.put('/password', authenticate, changePassword);
+router.put('/password', authenticate, passwordResetLimiter, changePassword);
 
 // Team management
 router.get('/users', authenticate, listTeamMembers);

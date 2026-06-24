@@ -8,8 +8,34 @@ export type TaskFilter = 'all' | 'today' | 'overdue' | 'upcoming' | 'completed';
 export interface TaskFiltersParams {
   filter?: TaskFilter;
   leadId?: string;
+  assignedUserId?: string;
+  priority?: string;
+  dateFrom?: string;
+  dateTo?: string;
   page?: number;
   limit?: number;
+}
+
+export interface MemberStat {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  pending: number;
+  completedThisWeek: number;
+  overdue: number;
+  today: number;
+  highPriority: number;
+  total: number;
+  completionRate: number;
+}
+
+export interface TaskStats {
+  totalPending: number;
+  dueToday: number;
+  overdue: number;
+  completedThisWeek: number;
+  memberStats: MemberStat[];
 }
 
 export function useTask(id: string) {
@@ -36,28 +62,56 @@ export function useTasks(filters: TaskFiltersParams = {}) {
   });
 }
 
+export function useTaskStats() {
+  return useQuery({
+    queryKey: ['tasks-stats'],
+    queryFn: async () => {
+      const { data } = await api.get('/tasks/stats');
+      return data as TaskStats;
+    },
+    refetchInterval: 60_000,
+  });
+}
+
+function invalidateTasks(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['tasks'] });
+  qc.invalidateQueries({ queryKey: ['tasks-stats'] });
+  qc.invalidateQueries({ queryKey: ['leads'] });
+}
+
 export function useCreateTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { leadId: string; title: string; description?: string; dueDate?: string; priority?: string }) => {
+    mutationFn: async (body: {
+      leadId?: string;
+      title: string;
+      description?: string;
+      dueDate?: string;
+      priority?: string;
+      assignedTo?: string;
+    }) => {
       const { data } = await api.post('/tasks', body);
       return data;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tasks'] });
-      qc.invalidateQueries({ queryKey: ['leads'] });
-    },
+    onSuccess: () => invalidateTasks(qc),
   });
 }
 
 export function useUpdateTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...body }: { id: string; title?: string; description?: string; dueDate?: string; priority?: string }) => {
+    mutationFn: async ({ id, ...body }: {
+      id: string;
+      title?: string;
+      description?: string;
+      dueDate?: string;
+      priority?: string;
+      assignedTo?: string;
+    }) => {
       const { data } = await api.put(`/tasks/${id}`, body);
       return data;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['leads'] }); },
+    onSuccess: () => invalidateTasks(qc),
   });
 }
 
@@ -65,7 +119,7 @@ export function useDeleteTask() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => { await api.delete(`/tasks/${id}`); },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['leads'] }); },
+    onSuccess: () => invalidateTasks(qc),
   });
 }
 
@@ -76,9 +130,6 @@ export function useCompleteTask() {
       const { data } = await api.post(`/tasks/${id}/complete`);
       return data;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tasks'] });
-      qc.invalidateQueries({ queryKey: ['leads'] });
-    },
+    onSuccess: () => invalidateTasks(qc),
   });
 }

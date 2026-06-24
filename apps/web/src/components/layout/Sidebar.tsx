@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Users, Kanban, CheckSquare, BarChart2, Settings,
   Zap, Mail, Search, FileText, Receipt, PenLine, Home,
   ChevronDown, Database, ListChecks, UserCog, Building2, UserCircle2, Shield, Sparkles, Users2,
-  Wrench, MessageSquare, ShieldCheck, ClipboardList, UserCheck, CalendarDays,
+  Wrench, MessageSquare, ShieldCheck, ClipboardList, UserCheck, CalendarDays, DollarSign,
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,7 @@ const navItems = [
   { href: '/automation', label: 'Automation', icon: Zap },
   { href: '/analytics', label: 'Analytics', icon: BarChart2 },
   { href: '/team', label: 'Team', icon: Users2 },
+  { href: '/api-costs', label: 'API Costs', icon: DollarSign },
 ];
 
 const propertiesSubItems = [

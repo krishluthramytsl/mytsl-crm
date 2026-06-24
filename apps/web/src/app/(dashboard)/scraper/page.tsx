@@ -1,16 +1,41 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { MapPin, Globe, Mail, Loader2, CheckCircle2, AlertCircle, Search, Store, UserPlus } from 'lucide-react';
+import { MapPin, Globe, Mail, Loader2, CheckCircle2, AlertCircle, Search, Store, UserPlus, ExternalLink, Trash2, Download, RefreshCw } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useCreateLead } from '@/hooks/useLeads';
 import { useRouter } from 'next/navigation';
+
+// ─── Web Finder types ─────────────────────────────────────────────────────────
+interface SearchResult {
+  title: string;
+  url: string;
+  snippet: string;
+  domain: string;
+}
+
+interface StagingResult {
+  id: string;
+  sessionId: string;
+  topic: string;
+  sourceUrl: string;
+  domain: string;
+  companyName: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  description: string | null;
+  linkedIn: string | null;
+  status: 'scraped' | 'imported' | 'failed';
+  importedLeadId: string | null;
+  createdAt: string;
+}
 
 type JobStatus = 'idle' | 'running' | 'completed' | 'failed';
 
@@ -22,6 +47,333 @@ interface Job {
   error?: string;
 }
 
+// ─── Web Finder component ─────────────────────────────────────────────────────
+function WebFinderTab() {
+  const router = useRouter();
+
+  // Step 1 — search
+  const [topic, setTopic]             = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching]     = useState(false);
+  const [searchError, setSearchError] = useState('');
+
+  // Step 2 — select + scrape
+  const [selectedUrls, setSelectedUrls] = useState<Set<string>>(new Set());
+  const [scraping, setScraping]       = useState(false);
+  const [sessionId, setSessionId]     = useState('');
+
+  // Step 3 — staging results
+  const [staging, setStaging]         = useState<StagingResult[]>([]);
+  const [loadingStaging, setLoadingStaging] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [importing, setImporting]     = useState(false);
+
+  const loadStaging = useCallback(async () => {
+    setLoadingStaging(true);
+    try {
+      const { data } = await api.get('/scraper/web/results');
+      setStaging(data.results);
+    } catch { /* ignore */ } finally { setLoadingStaging(false); }
+  }, []);
+
+  useEffect(() => { loadStaging(); }, [loadStaging]);
+
+  async function doSearch() {
+    if (!topic.trim()) return;
+    setSearching(true);
+    setSearchError('');
+    setSearchResults([]);
+    setSelectedUrls(new Set());
+    try {
+      const { data } = await api.post('/scraper/web/search', { query: topic, maxResults: 15 });
+      setSearchResults(data.results ?? []);
+    } catch (err: any) {
+      setSearchError(err.response?.data?.error ?? 'Search failed');
+    } finally { setSearching(false); }
+  }
+
+  function toggleUrl(url: string) {
+    setSelectedUrls(prev => {
+      const next = new Set(prev);
+      next.has(url) ? next.delete(url) : next.add(url);
+      return next;
+    });
+  }
+
+  function toggleAllUrls() {
+    if (selectedUrls.size === searchResults.length) {
+      setSelectedUrls(new Set());
+    } else {
+      setSelectedUrls(new Set(searchResults.map(r => r.url)));
+    }
+  }
+
+  async function doScrape() {
+    if (selectedUrls.size === 0) return;
+    setScraping(true);
+    const sid = `sess_${Date.now()}`;
+    setSessionId(sid);
+    try {
+      const { data } = await api.post('/scraper/web/scrape', {
+        sessionId: sid,
+        topic,
+        urls: [...selectedUrls],
+      });
+      setStaging(prev => [...(data.results ?? []), ...prev]);
+    } catch (err: any) {
+      alert(err.response?.data?.error ?? 'Scrape failed');
+    } finally { setScraping(false); }
+  }
+
+  function toggleStagingId(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllStaging() {
+    const importable = staging.filter(r => r.status === 'scraped' && !r.importedLeadId);
+    if (selectedIds.size === importable.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(importable.map(r => r.id)));
+    }
+  }
+
+  async function doImport() {
+    if (selectedIds.size === 0) return;
+    setImporting(true);
+    try {
+      const { data } = await api.post('/scraper/web/import', { ids: [...selectedIds] });
+      setSelectedIds(new Set());
+      await loadStaging();
+      alert(`${data.count} lead(s) imported successfully!`);
+    } catch (err: any) {
+      alert(err.response?.data?.error ?? 'Import failed');
+    } finally { setImporting(false); }
+  }
+
+  async function deleteResult(id: string) {
+    try {
+      await api.delete(`/scraper/web/${id}`);
+      setStaging(prev => prev.filter(r => r.id !== id));
+      setSelectedIds(prev => { const next = new Set(prev); next.delete(id); return next; });
+    } catch { alert('Delete failed'); }
+  }
+
+  const importableCount = staging.filter(r => r.status === 'scraped' && !r.importedLeadId).length;
+
+  return (
+    <div className="space-y-5">
+      {/* Step 1: Search */}
+      <div className="rounded-xl border border-border bg-card p-5 space-y-4">
+        <div>
+          <h3 className="font-semibold text-foreground">Step 1 — Find Websites</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">Enter a topic and we'll search the web for you (free, no API key)</p>
+        </div>
+        <div className="flex gap-2">
+          <Input
+            value={topic}
+            onChange={e => setTopic(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && doSearch()}
+            placeholder="e.g. UK solar panel installers, SaaS marketing agencies"
+            className="flex-1"
+          />
+          <Button onClick={doSearch} disabled={searching || !topic.trim()}>
+            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+            <span className="ml-1.5 hidden sm:inline">{searching ? 'Searching...' : 'Search'}</span>
+          </Button>
+        </div>
+        {searchError && <p className="text-sm text-destructive">{searchError}</p>}
+
+        {searchResults.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-foreground">{searchResults.length} results — pick websites to scrape</p>
+              <button
+                onClick={toggleAllUrls}
+                className="text-xs text-primary underline underline-offset-2"
+              >
+                {selectedUrls.size === searchResults.length ? 'Deselect all' : 'Select all'}
+              </button>
+            </div>
+            <div className="divide-y divide-border rounded-lg border border-border overflow-hidden">
+              {searchResults.map(r => (
+                <label
+                  key={r.url}
+                  className={cn(
+                    'flex items-start gap-3 p-3 cursor-pointer transition-colors hover:bg-muted/40',
+                    selectedUrls.has(r.url) && 'bg-primary/5'
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedUrls.has(r.url)}
+                    onChange={() => toggleUrl(r.url)}
+                    className="mt-0.5 shrink-0 h-4 w-4 rounded border-border accent-primary"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-medium text-sm text-foreground truncate">{r.title}</span>
+                      <a
+                        href={r.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={e => e.stopPropagation()}
+                        className="text-muted-foreground hover:text-primary shrink-0"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <p className="text-xs text-primary/70 truncate">{r.domain}</p>
+                    {r.snippet && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{r.snippet}</p>}
+                  </div>
+                </label>
+              ))}
+            </div>
+
+            <Button
+              onClick={doScrape}
+              disabled={scraping || selectedUrls.size === 0}
+              className="w-full sm:w-auto"
+            >
+              {scraping
+                ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Scraping {selectedUrls.size} site{selectedUrls.size > 1 ? 's' : ''}...</>
+                : <><Globe className="h-4 w-4 mr-2" />Scrape {selectedUrls.size} selected site{selectedUrls.size !== 1 ? 's' : ''}</>
+              }
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Step 2: Staging area */}
+      <div className="rounded-xl border border-border bg-card p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-semibold text-foreground">Step 2 — Review &amp; Import</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">All scraped results are held here. Review them, then import selected ones as leads.</p>
+          </div>
+          <button onClick={loadStaging} disabled={loadingStaging} className="text-muted-foreground hover:text-foreground">
+            <RefreshCw className={cn('h-4 w-4', loadingStaging && 'animate-spin')} />
+          </button>
+        </div>
+
+        {staging.length === 0 && !loadingStaging && (
+          <p className="text-sm text-muted-foreground text-center py-8">No scraped results yet. Search for a topic above and scrape some websites.</p>
+        )}
+
+        {staging.length > 0 && (
+          <>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={importableCount > 0 && selectedIds.size === importableCount}
+                  onChange={toggleAllStaging}
+                  className="h-4 w-4 rounded border-border accent-primary"
+                />
+                Select all importable ({importableCount})
+              </label>
+              {selectedIds.size > 0 && (
+                <Button size="sm" onClick={doImport} disabled={importing}>
+                  {importing
+                    ? <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />Importing...</>
+                    : <><Download className="h-3.5 w-3.5 mr-1.5" />Import {selectedIds.size} as lead{selectedIds.size !== 1 ? 's' : ''}</>
+                  }
+                </Button>
+              )}
+            </div>
+
+            <div className="overflow-x-auto -mx-5 px-5">
+              <table className="w-full text-sm min-w-[700px]">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground uppercase tracking-wide">
+                    <th className="pb-2 pr-3 w-8"></th>
+                    <th className="pb-2 pr-3 text-left">Company / Domain</th>
+                    <th className="pb-2 pr-3 text-left">Email</th>
+                    <th className="pb-2 pr-3 text-left">Phone</th>
+                    <th className="pb-2 pr-3 text-left">LinkedIn</th>
+                    <th className="pb-2 pr-3 text-left">Topic</th>
+                    <th className="pb-2 text-left">Status</th>
+                    <th className="pb-2 w-8"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {staging.map(r => {
+                    const importable = r.status === 'scraped' && !r.importedLeadId;
+                    return (
+                      <tr key={r.id} className={cn('transition-colors', selectedIds.has(r.id) && 'bg-primary/5')}>
+                        <td className="py-2.5 pr-3">
+                          {importable && (
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.has(r.id)}
+                              onChange={() => toggleStagingId(r.id)}
+                              className="h-4 w-4 rounded border-border accent-primary"
+                            />
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3 max-w-[180px]">
+                          <div className="font-medium text-foreground truncate">{r.companyName ?? r.domain}</div>
+                          <a
+                            href={r.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-primary/70 hover:underline truncate block"
+                          >
+                            {r.domain}
+                          </a>
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs text-muted-foreground max-w-[160px]">
+                          {r.email
+                            ? <a href={`mailto:${r.email}`} className="text-foreground hover:underline truncate block">{r.email}</a>
+                            : <span className="opacity-40">—</span>
+                          }
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs">
+                          {r.phone ?? <span className="text-muted-foreground opacity-40">—</span>}
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs max-w-[120px]">
+                          {r.linkedIn
+                            ? <a href={r.linkedIn} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline truncate block">View</a>
+                            : <span className="text-muted-foreground opacity-40">—</span>
+                          }
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs text-muted-foreground max-w-[100px]">
+                          <span className="truncate block">{r.topic}</span>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          {r.status === 'imported'
+                            ? <Badge variant="outline" className="text-green-700 border-green-300 bg-green-50 text-xs whitespace-nowrap">Imported</Badge>
+                            : r.status === 'failed'
+                            ? <Badge variant="outline" className="text-red-700 border-red-300 bg-red-50 text-xs">Failed</Badge>
+                            : <Badge variant="outline" className="text-blue-700 border-blue-300 bg-blue-50 text-xs">Ready</Badge>
+                          }
+                        </td>
+                        <td className="py-2.5">
+                          <button
+                            onClick={() => deleteResult(r.id)}
+                            className="text-muted-foreground hover:text-destructive transition-colors"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Main page ────────────────────────────────────────────────────────────────
 export default function ScraperPage() {
   const router = useRouter();
   const createLead = useCreateLead();
@@ -147,14 +499,20 @@ export default function ScraperPage() {
         <p className="text-sm text-muted-foreground">Scrape businesses, find contacts, and auto-import leads</p>
       </div>
 
-      <Tabs defaultValue="maps">
+      <Tabs defaultValue="webfinder">
         <TabsList className="flex-wrap">
+          <TabsTrigger value="webfinder"><Search className="h-4 w-4 mr-2" />Web Finder</TabsTrigger>
           <TabsTrigger value="maps"><MapPin className="h-4 w-4 mr-2" />Google Maps</TabsTrigger>
           <TabsTrigger value="justdial"><Store className="h-4 w-4 mr-2" />Justdial</TabsTrigger>
           <TabsTrigger value="indiamart"><Store className="h-4 w-4 mr-2" />IndiaMart</TabsTrigger>
           <TabsTrigger value="website"><Globe className="h-4 w-4 mr-2" />Website</TabsTrigger>
           <TabsTrigger value="email"><Mail className="h-4 w-4 mr-2" />Email Finder</TabsTrigger>
         </TabsList>
+
+        {/* Web Finder */}
+        <TabsContent value="webfinder" className="mt-4">
+          <WebFinderTab />
+        </TabsContent>
 
         {/* Google Maps */}
         <TabsContent value="maps" className="mt-4 space-y-4">
@@ -372,7 +730,7 @@ export default function ScraperPage() {
                           lastName: efLast,
                           email: efResult.email,
                           company: efDomain.replace(/^www\./, ''),
-                          source: 'website',
+                          source: 'website' as any,
                         });
                         router.push(`/leads/${lead.id}`);
                       }}

@@ -10,7 +10,7 @@ import { logger } from './lib/logger';
 import './workers/email.worker';
 import './workers/sequence.worker';
 import './workers/sdr.worker';
-import { apiRateLimiter } from './middleware/rateLimiter';
+import { apiRateLimiter, aiRateLimiter, scraperRateLimiter, emailRateLimiter, paidApiRateLimiter } from './middleware/rateLimiter';
 import { swaggerSpec } from './lib/swagger';
 
 import authRoutes from './modules/auth/auth.routes';
@@ -45,27 +45,79 @@ import goalsRoutes from './modules/goals/goals.routes';
 import voiceRoutes from './modules/voice/vapi.routes';
 import whatsappRoutes from './modules/whatsapp/whatsapp.routes';
 import attendanceRoutes from './modules/attendance/attendance.routes';
+import apiCostRoutes from './modules/billing/api-costs.routes';
 
 const app = express();
 const PORT = parseInt(process.env['PORT'] ?? '4000', 10);
 
 // ─── Security & parsing ───────────────────────────────────────────────────────
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'https:'],
+      connectSrc: ["'self'"],
+      frameSrc: ["'none'"],
+      objectSrc: ["'none'"],
+    },
+  },
+  crossOriginEmbedderPolicy: false,
+  hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+}));
+app.disable('x-powered-by');
 app.use(cors({
   origin: process.env['CORS_ORIGIN'] ?? 'http://localhost:3000',
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(cookieParser());
+
+// Flatten array query params to prevent HTTP Parameter Pollution
+app.use((req, _res, next) => {
+  for (const key of Object.keys(req.query)) {
+    if (Array.isArray(req.query[key])) {
+      req.query[key] = (req.query[key] as string[]).at(-1) ?? '';
+    }
+  }
+  next();
+});
+
+// Strip null bytes from request body to block null-byte injection
+app.use((req, _res, next) => {
+  if (req.body && typeof req.body === 'object') {
+    const strip = (obj: any): any => {
+      if (typeof obj === 'string') return obj.replace(/\0/g, '');
+      if (Array.isArray(obj)) return obj.map(strip);
+      if (obj && typeof obj === 'object') {
+        for (const k of Object.keys(obj)) obj[k] = strip(obj[k]);
+      }
+      return obj;
+    };
+    req.body = strip(req.body);
+  }
+  next();
+});
 
 // ─── Static files (logo uploads) ──────────────────────────────────────────────
 app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
 // ─── Rate limiting ────────────────────────────────────────────────────────────
 app.use('/api', apiRateLimiter);
+
+// Paid external API guard (must come before the broad /api/v1/scraper limiter)
+app.use('/api/v1/scraper/maps', paidApiRateLimiter);
+app.use('/api/v1/scraper/justdial', paidApiRateLimiter);
+app.use('/api/v1/scraper/indiamart', paidApiRateLimiter);
+
+// Per-tenant module limiters
+app.use('/api/v1/ai', aiRateLimiter);
+app.use('/api/v1/scraper', scraperRateLimiter);
+app.use('/api/v1/email', emailRateLimiter);
 
 // ─── Health check ─────────────────────────────────────────────────────────────
 app.get('/health', (_req, res) => {
@@ -107,6 +159,7 @@ app.use('/api/v1/goals', goalsRoutes);
 app.use('/api/v1/voice', voiceRoutes);
 app.use('/api/v1/whatsapp', whatsappRoutes);
 app.use('/api/v1/attendance', attendanceRoutes);
+app.use('/api/v1/billing/api-costs', apiCostRoutes);
 
 // Widget chat (public — no auth)
 app.post('/api/v1/widget/:tenantId/chat', async (req, res) => {

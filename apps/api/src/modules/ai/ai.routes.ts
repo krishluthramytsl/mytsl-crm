@@ -5,6 +5,7 @@ import { writeEmail, type EmailTone, type EmailGoal } from './aiEmail.service';
 import { prisma } from '@bd-crm/database';
 import { upsertIcpConfig, getIcpConfig, rescoreAllLeads } from '../leads/icp.service';
 import { checkDuplicate } from '../leads/deduplication.service';
+import { logGeminiCost } from '../../lib/apiCostLogger';
 
 const router = Router();
 router.use(authenticate);
@@ -96,6 +97,8 @@ Examples:
 - "qualified leads" → {"intent":"leads","summary":"Qualified leads","params":{"status":"qualified"}}
 `);
 
+    logGeminiCost(req.user!.tenantId, req.user!.userId, 'ai/query', { query }).catch(() => {});
+
     let planJson: any;
     try {
       planJson = JSON.parse(plan.response.text().trim().replace(/^```json\n?/, '').replace(/\n?```$/, ''));
@@ -169,6 +172,7 @@ router.post('/translate', async (req: Request, res: Response) => {
     const result = await model.generateContent(
       `Translate the following text to ${targetLanguage}. Return only the translated text, no explanation:\n\n${text}`
     );
+    logGeminiCost(req.user!.tenantId, req.user!.userId, 'ai/translate', { targetLanguage }).catch(() => {});
     res.json({ translated: result.response.text().trim(), targetLanguage });
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -229,6 +233,7 @@ Include these sections:
 
     const text = result.response.text().trim().replace(/^```json\n?/, '').replace(/\n?```$/, '');
     const { sections } = JSON.parse(text);
+    logGeminiCost(req.user!.tenantId, req.user!.userId, 'ai/proposal', { leadId: req.params['id'] }).catch(() => {});
 
     res.json({ sections, meta: { lead: `${lead.firstName} ${lead.lastName}`, company: lead.company, date: today, preparedBy: user?.name, preparedFor: lead.company } });
   } catch (err: any) {
@@ -284,6 +289,7 @@ Provide coaching in JSON:
 `);
 
     const text = result.response.text().trim().replace(/^```json\n?/, '').replace(/\n?```$/, '');
+    logGeminiCost(req.user!.tenantId, req.user!.userId, 'ai/coach', { targetUserId: req.params['userId'] }).catch(() => {});
     res.json({ ...JSON.parse(text), rep: user.name, weekSummary: { activities: activities.length, tasksCompleted, tasksOverdue, dealsWon, pipelineValue } });
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -349,6 +355,7 @@ Respond in JSON only: {"outcome":"${outcome}","reasons":["reason 1","reason 2","
       },
     });
 
+    logGeminiCost(req.user!.tenantId, req.user!.userId, 'ai/deals/analyze', { dealId: req.params['id'] }).catch(() => {});
     res.json(analysis);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
