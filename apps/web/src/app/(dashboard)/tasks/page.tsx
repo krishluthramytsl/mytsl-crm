@@ -71,17 +71,28 @@ function dueBucket(task: any): Bucket {
   return 'todo';
 }
 
+function formatDueDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  const hasTime = iso.includes('T') && !iso.endsWith('T00:00') && !iso.endsWith('T00:00:00.000Z');
+  if (hasTime) {
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d);
+  }
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+}
+
 function DueDateChip({ dueDate, isCompleted }: { dueDate?: string | null; isCompleted: boolean }) {
   if (!dueDate) return null;
   const due   = new Date(dueDate);
   const now   = new Date();
   const start = new Date(now); start.setHours(0, 0, 0, 0);
   const end   = new Date(now); end.setHours(23, 59, 59, 999);
+  const label = formatDueDateTime(dueDate);
 
-  if (isCompleted)  return <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3 w-3" />{formatDate(dueDate)}</span>;
-  if (due < start)  return <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-600"><AlertTriangle className="h-3 w-3" />Overdue · {formatDate(dueDate)}</span>;
-  if (due <= end)   return <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600"><Clock className="h-3 w-3" />Due today</span>;
-  return <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3 w-3" />{formatDate(dueDate)}</span>;
+  if (isCompleted) return <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3 w-3" />{label}</span>;
+  if (due < now)   return <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-600"><AlertTriangle className="h-3 w-3" />Overdue · {label}</span>;
+  if (due <= end)  return <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600"><Clock className="h-3 w-3" />Due today · {label}</span>;
+  return <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3 w-3" />{label}</span>;
 }
 
 function PriorityBadge({ priority }: { priority: string }) {
@@ -331,7 +342,7 @@ function TaskDialog({
       setForm({
         title:       editTask.title ?? '',
         description: editTask.description ?? '',
-        dueDate:     editTask.dueDate ? editTask.dueDate.slice(0, 10) : '',
+        dueDate:     editTask.dueDate ? editTask.dueDate.slice(0, 16) : '',
         priority:    editTask.priority ?? 'medium',
         assignedTo:  editTask.user?.id ?? '',
         leadId:      editTask.lead?.id ?? '',
@@ -419,11 +430,11 @@ function TaskDialog({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            {/* Due date */}
+            {/* Due date + time */}
             <div className="space-y-1.5">
-              <Label>Due date</Label>
+              <Label>Due date &amp; time</Label>
               <Input
-                type="date"
+                type="datetime-local"
                 value={form.dueDate}
                 onChange={e => set('dueDate', e.target.value)}
               />
