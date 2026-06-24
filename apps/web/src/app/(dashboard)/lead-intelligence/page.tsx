@@ -11,6 +11,18 @@ import { useEffect, useMemo, useState } from 'react';
 import type { GenerateLeadResponse, Lead } from '@/lib/lead-types';
 
 const countries = ['United Kingdom', 'United States', 'United Arab Emirates', 'India', 'Canada', 'Australia', 'Germany', 'France', 'Singapore'];
+
+const countryPostcodePlaceholder: Record<string, string> = {
+  'United Kingdom': 'e.g. SW1A 1AA or E1 6RF',
+  'United States': 'e.g. 10001 or 90210',
+  'India': 'e.g. 110001 or 400001',
+  'Canada': 'e.g. M5V 2T6 or V6B 1A1',
+  'Australia': 'e.g. 2000 or 3000',
+  'Germany': 'e.g. 10115 or 80331',
+  'France': 'e.g. 75001 or 13001',
+  'Singapore': 'e.g. 018956 or 038987',
+  'United Arab Emirates': 'Enter city (e.g. Dubai) or type All',
+};
 type LeadSort = 'score' | 'rating' | 'reviews' | 'name';
 type LeadQuality = 'all' | 'hot' | 'verified' | 'contactable' | 'website';
 type AreaFilter = 'all' | 'inside' | 'outside';
@@ -240,7 +252,7 @@ export default function LeadIntelligencePage() {
   const [postcode, setPostcode] = useState('HA1 1AA');
   const [volume, setVolume] = useState(25);
   const [radiusValue, setRadiusValue] = useState(10);
-  const [radiusUnit, setRadiusUnit] = useState<RadiusUnit>('km');
+  const [radiusUnit, setRadiusUnit] = useState<RadiusUnit>('miles');
   const [leads, setLeads] = useState<Lead[]>([]);
   const [result, setResult] = useState<GenerateLeadResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -447,15 +459,23 @@ export default function LeadIntelligencePage() {
 
                 <div>
                   <FieldLabel>Country</FieldLabel>
-                  <select value={country} onChange={(e) => setCountry(e.target.value)} className={inputClass()}>
+                  <select
+                    value={country}
+                    onChange={(e) => {
+                      const c = e.target.value;
+                      setCountry(c);
+                      setRadiusUnit(c === 'United Kingdom' || c === 'United States' || c === 'Canada' ? 'miles' : 'km');
+                    }}
+                    className={inputClass()}
+                  >
                     {countries.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
 
                 <div>
-                  <FieldLabel>Postcode</FieldLabel>
+                  <FieldLabel>Postcode {country === 'United Kingdom' && <span className="ml-1 text-[10px] font-normal normal-case text-muted-foreground">or type "All" for all UK cities</span>}</FieldLabel>
                   <div className="grid grid-cols-[1fr_70px] gap-2">
-                    <input value={postcode} onChange={(e) => setPostcode(e.target.value.toUpperCase())} className={inputClass()} placeholder="HA1 1AA or All" />
+                    <input value={postcode} onChange={(e) => setPostcode(e.target.value.toUpperCase())} className={inputClass()} placeholder={countryPostcodePlaceholder[country] ?? 'Postcode or All'} />
                     <button
                       type="button"
                       onClick={() => setPostcode('All')}
