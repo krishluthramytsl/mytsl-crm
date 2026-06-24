@@ -1,12 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
-  AlertTriangle, BarChart3, Calendar, CheckCircle2, ChevronLeft,
-  ChevronRight, Circle, Clock, Columns3, Flag, List, Loader2,
-  MoreHorizontal, Pencil, Plus, Target, Trash2, TrendingUp, User2, Users,
+  AlertTriangle, BarChart3, Bold, Calendar, CheckCircle2, ChevronLeft,
+  ChevronRight, Circle, Clock, Columns3, Flag, Italic, List, ListOrdered,
+  Loader2, MoreHorizontal, Pencil, Plus, Strikethrough, Target, Trash2,
+  TrendingUp, Underline, User2, Users,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useEditor, EditorContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import UnderlineExt from '@tiptap/extension-underline';
+import Placeholder from '@tiptap/extension-placeholder';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -14,7 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
+// Textarea replaced by RichEditor
 import {
   useCompleteTask, useCreateTask, useDeleteTask, useTaskStats, useTasks,
   useUpdateTask, type TaskFilter,
@@ -22,6 +27,92 @@ import {
 import { useLeads } from '@/hooks/useLeads';
 import { useProfile, useTeamMembers } from '@/hooks/useSettings';
 import { cn, formatDate } from '@/lib/utils';
+
+// ─── Rich text editor ─────────────────────────────────────────────────────────
+function ToolbarBtn({ active, onClick, title, children }: { active?: boolean; onClick: () => void; title: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      onMouseDown={e => { e.preventDefault(); onClick(); }}
+      className={cn(
+        'h-7 w-7 flex items-center justify-center rounded text-sm transition-colors',
+        active
+          ? 'bg-primary text-primary-foreground'
+          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function RichEditor({ value, onChange, placeholder }: { value: string; onChange: (html: string) => void; placeholder?: string }) {
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      UnderlineExt,
+      Placeholder.configure({ placeholder: placeholder ?? 'Add details, notes, or links...' }),
+    ],
+    content: value || '',
+    onUpdate: ({ editor }) => onChange(editor.getHTML()),
+    editorProps: {
+      attributes: {
+        class: 'min-h-[100px] max-h-[240px] overflow-y-auto px-3 py-2 text-sm text-foreground focus:outline-none prose prose-sm max-w-none',
+      },
+    },
+  });
+
+  // Sync external value changes (e.g. when dialog opens with editTask)
+  useEffect(() => {
+    if (!editor) return;
+    const current = editor.getHTML();
+    if (current !== value) {
+      editor.commands.setContent(value || '');
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  if (!editor) return null;
+
+  return (
+    <div className="rounded-lg border border-border focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-0 overflow-hidden">
+      {/* Toolbar */}
+      <div className="flex items-center gap-0.5 border-b border-border bg-muted/40 px-2 py-1">
+        <ToolbarBtn active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} title="Bold (Ctrl+B)">
+          <Bold className="h-3.5 w-3.5" />
+        </ToolbarBtn>
+        <ToolbarBtn active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()} title="Italic (Ctrl+I)">
+          <Italic className="h-3.5 w-3.5" />
+        </ToolbarBtn>
+        <ToolbarBtn active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()} title="Underline (Ctrl+U)">
+          <Underline className="h-3.5 w-3.5" />
+        </ToolbarBtn>
+        <ToolbarBtn active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()} title="Strikethrough">
+          <Strikethrough className="h-3.5 w-3.5" />
+        </ToolbarBtn>
+        <div className="mx-1 h-4 w-px bg-border" />
+        <ToolbarBtn active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()} title="Bullet list">
+          <List className="h-3.5 w-3.5" />
+        </ToolbarBtn>
+        <ToolbarBtn active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()} title="Numbered list">
+          <ListOrdered className="h-3.5 w-3.5" />
+        </ToolbarBtn>
+        <div className="mx-1 h-4 w-px bg-border" />
+        <ToolbarBtn active={editor.isActive('heading', { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} title="Heading">
+          <span className="text-xs font-bold">H</span>
+        </ToolbarBtn>
+        <ToolbarBtn active={editor.isActive('blockquote')} onClick={() => editor.chain().focus().toggleBlockquote().run()} title="Blockquote">
+          <span className="text-xs font-bold">"</span>
+        </ToolbarBtn>
+        <ToolbarBtn active={editor.isActive('code')} onClick={() => editor.chain().focus().toggleCode().run()} title="Inline code">
+          <span className="font-mono text-xs">{`</>`}</span>
+        </ToolbarBtn>
+      </div>
+      <EditorContent editor={editor} />
+    </div>
+  );
+}
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -233,7 +324,10 @@ function TaskCard({ task, compact = false, onEdit }: { task: any; compact?: bool
         </div>
 
         {!compact && task.description && (
-          <p className="line-clamp-2 text-xs text-muted-foreground">{task.description}</p>
+          <div
+            className="line-clamp-2 text-xs text-muted-foreground tiptap-preview [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_strong]:font-semibold [&_em]:italic"
+            dangerouslySetInnerHTML={{ __html: task.description }}
+          />
         )}
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -445,7 +539,13 @@ function TaskDialog({
               <div className="space-y-1.5">
                 <Label>Assign to</Label>
                 <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
-                  <SelectTrigger><SelectValue placeholder="Select member" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select member">
+                      {form.assignedTo
+                        ? (members.find(m => m.id === form.assignedTo)?.name ?? 'Unknown')
+                        : 'Select member'}
+                    </SelectValue>
+                  </SelectTrigger>
                   <SelectContent>
                     {members.map(m => (
                       <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
@@ -456,14 +556,13 @@ function TaskDialog({
             )}
           </div>
 
-          {/* Description */}
+          {/* Description — rich text */}
           <div className="space-y-1.5">
             <Label>Description <span className="text-muted-foreground">(optional)</span></Label>
-            <Textarea
+            <RichEditor
               value={form.description}
-              onChange={e => set('description', e.target.value)}
+              onChange={v => set('description', v)}
               placeholder="Add details, notes, or links..."
-              rows={3}
             />
           </div>
 
