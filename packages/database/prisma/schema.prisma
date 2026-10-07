@@ -134,6 +134,12 @@ model Tenant {
   leaves              Leave[]
   webScrapeResults    WebScrapeResult[]
   apiCostLogs         ApiCostLog[]
+  blogPosts           BlogPost[]
+
+  // Key the public website sends to read published blog posts
+  blogApiKey          String?    @unique
+  // Public website address; blog images are uploaded to and served from it
+  blogSiteUrl         String?
 
   @@map("tenants")
 }
@@ -1379,4 +1385,35 @@ model Goal {
   @@index([tenantId])
   @@index([userId])
   @@map("goals")
+}
+
+// ─── Blog ─────────────────────────────────────────────────────────────────────
+
+enum BlogStatus {
+  draft
+  published
+}
+
+model BlogPost {
+  id              String     @id @default(cuid())
+  tenantId        String
+  title           String
+  slug            String
+  excerpt         String?
+  contentHtml     String     @default("")
+  coverImageUrl   String?
+  metaTitle       String?
+  metaDescription String?
+  tags            String[]   @default([])
+  authorName      String?
+  status          BlogStatus @default(draft)
+  publishedAt     DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, status, publishedAt])
+  @@map("blog_posts")
 }

@@ -46,6 +46,7 @@ import voiceRoutes from './modules/voice/vapi.routes';
 import whatsappRoutes from './modules/whatsapp/whatsapp.routes';
 import attendanceRoutes from './modules/attendance/attendance.routes';
 import apiCostRoutes from './modules/billing/api-costs.routes';
+import { blogsRouter, publicBlogsRouter } from './modules/blogs/blogs.routes';
 
 const app = express();
 const PORT = parseInt(process.env['PORT'] ?? '4000', 10);
@@ -106,6 +107,9 @@ app.use((req, _res, next) => {
 // ─── Static files (logo uploads) ──────────────────────────────────────────────
 app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
+// ─── Public blog feed for the website (site-key auth, own limiter) ────────────
+app.use('/public', publicBlogsRouter);
+
 // ─── Rate limiting ────────────────────────────────────────────────────────────
 app.use('/api', apiRateLimiter);
 
@@ -160,6 +164,7 @@ app.use('/api/v1/voice', voiceRoutes);
 app.use('/api/v1/whatsapp', whatsappRoutes);
 app.use('/api/v1/attendance', attendanceRoutes);
 app.use('/api/v1/billing/api-costs', apiCostRoutes);
+app.use('/api/v1/blogs', blogsRouter);
 
 // Widget chat (public — no auth)
 app.post('/api/v1/widget/:tenantId/chat', async (req, res) => {
